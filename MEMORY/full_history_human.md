@@ -2208,3 +2208,20 @@ double-encoded body is unwrapped layer by layer. Separately, the scanner
 stopped silently after four layers of JSON-inside-a-string, so a key wrapped
 deeper was never read. It now refuses a recording that is still nested at
 that depth. 33 new tests. PR #276.
+
+## 2026-12-01 — Both lockfiles refreshed to clear published advisories (#277)
+
+The two committed lockfiles pinned package versions that have published
+security advisories. In the example app five of them were packages the app
+runs with, including a critical one in Next.js. Running `npm audit fix`
+without `--force` in each directory moved them to fixed releases inside the
+ranges `package.json` already allowed: Next.js 15.5.18 to 15.5.29, sharp
+0.34.5 to 0.35.6, and a handful of smaller ones. Only the two lockfiles
+changed. The example app's production audit went from 5 findings (1 critical)
+to 2, and the root's development-only audit from 18 to 6. Every CI gate was
+run locally on the new lockfiles, including the Playwright suite, and all
+passed with the same test counts as before; no recording was touched. What is
+left needs a major upgrade and is a decision for JT, filed as #278: Next.js 15
+depends on an old PostCSS that only Next.js 16 replaces, and the Vitest 2
+development chain is fixed only by Vitest 4. No test was added, because the
+change is lockfile data. PR #279.

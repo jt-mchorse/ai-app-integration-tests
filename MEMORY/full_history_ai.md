@@ -2787,3 +2787,22 @@ context_for_next_session:
   - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed"
 followups: []
 ---
+
+---
+session: 2026-12-01T08:31Z
+issue: 277
+branch: session/2026-11-30-0825-issue-277
+focus: BOTH_COMMITTED_LOCKFILES_PINNED_PACKAGES_WITH_PUBLISHED_ADVISORIES_REFRESHED_WITH_AN_IN_RANGE_NPM_AUDIT_FIX
+phase: shipped
+delta:
+  files_changed: 2
+  tests_added: 0
+  suite: "1551 -> 1551 passed (85 files) root, 108 -> 108 example-app, 7 of 7 Playwright, on Node 25.5; lint, typecheck, build, next build, three readme-count checks, scan-committed-cassettes fixtures clean"
+decisions_made: []
+measured: "origin/main 68094b7, npm 11.8.0, clean npm ci each time. Before: example-app audit --omit=dev 5 (4 high, 1 critical), full 11 (3 moderate, 5 high, 3 critical); root --omit=dev 0, full 18 (9 moderate, 6 high, 3 critical; the issue recorded 17 with 2 critical a day earlier). After npm audit fix without --force: example-app --omit=dev 2 (1 moderate, 1 high), full 8 (4 moderate, 2 high, 2 critical); root --omit=dev 0, full 6 (3 moderate, 1 high, 2 critical). next 15.5.18 -> 15.5.29, sharp 0.34.5 -> 0.35.6, nanoid 3.3.12 -> 3.3.20, source-map-js 1.2.1 -> 1.3.0; anthropic sdk stays 0.96.0, playwright 1.60.0. 393 resolved URLs all registry.npmjs.org. No package.json change, no test added, no cassette touched. PR #279 (Closes #277)."
+context_for_next_session:
+  - "RESIDUE_NEEDS_MAJORS_next_15_5_29_is_the_newest_15_x_and_pins_postcss_8_4_31_fix_is_next_16_vitest_2_chain_fix_is_vitest_4_both_in_issue_278"
+  - "SHARP_0_35_ASKS_NODE_GTE_20_9_AND_MINIMATCH_11_ASKS_20_OR_GTE_22_ci_runs_node_20"
+  - "NO_DEPENDABOT_CONFIG_EXISTS_so_lockfile_advisories_surface_only_when_someone_runs_npm_audit"
+followups: ["#278"]
+---
