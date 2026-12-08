@@ -525,6 +525,12 @@ const FORM_URLENCODED = /^[A-Za-z0-9_.~*%+\-[\]]+=[^&\s]*(?:&[A-Za-z0-9_.~*%+\-[
 const FORM_PAIR = String.raw`[ \t\uFEFF]*[A-Za-z0-9_.~*%+\-[\]]*(?:=[^&\r\n]*)?`;
 const FORM_PARSED = new RegExp(`^${FORM_PAIR}(?:&${FORM_PAIR})*$`);
 
+/** The two characters form-urlencoding decodes: without one, a pair decodes to itself. */
+const FORM_ENCODED_CHAR = /[%+]/;
+
+/** An `=` followed by the first character of a JSON object, array or string (#280). */
+const FORM_JSON_VALUE = /=\s*[{["]/;
+
 /**
  * Whether `v` is a form. A string decoded out of a NON-form string (the
  * remainder of a JSON text after its first `=`, #237) keeps #256's strict
@@ -767,6 +773,20 @@ function scanTexts(value: unknown, form: string[] = [], depth = 0): string[] {
         data.push(line.slice(line.startsWith("data: ") ? 6 : 5));
       }
       if (data.length > 1) candidates.push(data.join("\n"));
+      // A form value is a candidate too (#280). With no `%` or `+` in `v` the
+      // decoding below is skipped, because a decoded pair is then the text
+      // already in `v`. That holds for every pattern and not for the JSON
+      // parse: in `payload={"text":"...\nsk-..."}`, the Slack-style webhook
+      // form, `v` starts with `payload=` and is never parsed, so the escape
+      // hid the key, it was sent live and written, and the rescan passed it
+      // (while one unrelated `+` in the body refused it). One value per `&`
+      // segment and no recursion, so this stays linear in `v`; visiting each
+      // value instead re-splits it at its next `=`, once per `=` in the string.
+      // Only when some `=` is followed by what can start a JSON text, which is
+      // the one thing the loop below does with a candidate.
+      if (FORM_JSON_VALUE.test(v) && !FORM_ENCODED_CHAR.test(v)) {
+        for (const [, formValue] of new URLSearchParams(v)) candidates.push(formValue);
+      }
       for (const text of candidates) {
         const t = text.trim();
         // A JSON string literal too (#275): a `"…"` body, an SSE `data: "…"`
@@ -808,10 +828,11 @@ function scanTexts(value: unknown, form: string[] = [], depth = 0): string[] {
       // it. #183 decoded JSON escapes and never this one. Shape, not
       // content-type: the recorder does not keep the content-type fetch sets
       // for a `URLSearchParams` body, and decoding only adds texts. Without a
-      // `%` or `+` the decoding is the string itself. Each value is visited, so
+      // `%` or `+` each decoded pair is text `v` already holds, and its values
+      // were read as JSON candidates above (#280). Each value is visited, so
       // a `Bearer`/`Basic` value or encoded JSON is read too; it is shorter than
       // `v`, so this ends.
-      if (v.includes("=") && /[%+]/.test(v)) {
+      if (v.includes("=") && FORM_ENCODED_CHAR.test(v)) {
         for (const [name, decoded] of new URLSearchParams(v)) {
           out.push(`${name}=${decoded}`);
           if (formShaped) form.push(`${name}=${decoded}`);
