@@ -2225,3 +2225,22 @@ left needs a major upgrade and is a decision for JT, filed as #278: Next.js 15
 depends on an old PostCSS that only Next.js 16 replaces, and the Vitest 2
 development chain is fixed only by Vitest 4. No test was added, because the
 change is lockfile data. PR #279.
+
+## 2026-12-08 — The leak scan parses JSON held in a plain form value (#280)
+
+The scanner that refuses to record a credential read the values of a web
+form only when the form text held a `%` or a `+`. A body built by hand in the
+Slack webhook style, `payload=` followed by JSON, has neither, so the JSON was
+never parsed and a key written after an escaped newline inside it stayed
+hidden: the request was sent live, the recording was written, and the scanner
+for committed recordings passed it. Adding one unrelated `+` anywhere in the
+body made the same request be refused. The scanner now offers each form value
+to its JSON parse. The fix the issue suggested, visiting every value again,
+was built and run first; it crashed with a stack overflow on an ordinary
+response of 8000 lines of assignments, so the values are parsed without that
+recursion. One test row inherited from the interrupted session expected a
+form-shaped text holding a `token` field of 32 dashes to be accepted; it is
+refused on `main` as well, so the row was rewritten to a sentence that is not
+a form. 34 new tests; with the source change reverted 18 fail and 16 controls
+pass. Two shapes are still recorded, one pair per line and JSON with a raw
+`&` inside it, filed as #282. PR #283.
