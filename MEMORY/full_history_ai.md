@@ -2806,3 +2806,24 @@ context_for_next_session:
   - "NO_DEPENDABOT_CONFIG_EXISTS_so_lockfile_advisories_surface_only_when_someone_runs_npm_audit"
 followups: ["#278"]
 ---
+
+---
+session: 2026-12-08T08:21Z
+issue: 280
+branch: session/2026-12-07-0826-issue-280
+focus: LEAK_SCAN_NEVER_PARSED_JSON_HELD_IN_A_PLAIN_NAME_EQUALS_JSON_FORM_VALUE_WITHOUT_A_PERCENT_OR_PLUS
+phase: shipped
+delta:
+  files_changed: 3
+  tests_added: 34
+  suite: "1551 -> 1585 passed (85 -> 86 files) on Node 25.5; new file also green on Node 20.9; lint, typecheck, readme-count, build, scan-committed-cassettes fixtures clean"
+decisions_made: []
+measured: "origin/main b16a7b1, recorder + fake upstream + rescan, KEY and TOK built at runtime, content-type form-urlencoded: rows A (payload={json}, sk- after an escaped newline) and B (payload={json} holding a JSON string with access_token) recorded with 1 live call, 1 cassette, rescan exit 0; A' (unrelated +), B' (unrelated %20), C (JSON as whole body) refused. After: A and B refused, 0 live calls, 0 files. Revert of src/cassette.ts: 18 red / 16 green controls of 34. The issue's fix shape (visit each value whenever the string holds =) was built and run: RangeError stack overflow on a response of 8000 lines of x_i = i, so values are JSON candidates instead. Scan time, median of 7: 8000 assignment lines 1.3 -> 1.4 ms; 8000 pairs k_i={json} joined by & 0.9 -> 16.7 ms. PR #283 (Closes #280)."
+context_for_next_session:
+  - "SCANTEXTS_ADDS_EACH_URLSEARCHPARAMS_VALUE_AS_A_JSON_CANDIDATE_when_some_equals_is_followed_by_brace_bracket_or_quote_and_the_string_has_no_percent_or_plus"
+  - "VISITING_FORM_VALUES_OF_AN_UNENCODED_STRING_RECURSES_ONCE_PER_EQUALS_and_overflows_the_stack_at_8000_assignment_lines"
+  - "INHERITED_TEST_ROW_WAS_RED_ON_MAIN_AND_ON_THE_FIX_a_form_shaped_response_text_data_equals_logprobs_token_of_32_dashes_is_refused_by_the_bare_token_form_rule_row_rewritten_as_a_non_form_sentence"
+  - "README_COUNT_SENTENCE_IS_ALSO_CHANGED_BY_ISSUE_281_the_second_of_the_two_to_merge_needs_a_rebase_and_recount"
+  - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed"
+followups: ["#282"]
+---
