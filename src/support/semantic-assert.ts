@@ -80,10 +80,22 @@ export function tokenize(text: string, stopwords?: ReadonlySet<string>): string[
 
 // Every step of tokenizing except the stopword filter, applied to text and
 // caller stopwords alike (#239).
+//
+// A mark is part of a word only when a letter or digit comes before it (#281).
+// An emoji's variation selector U+FE0F is a mark, and the emoji it follows is
+// punctuation, so the selector was left behind as a token of its own: a red
+// heart and a warning sign, each with its selector, both tokenized to [U+FE0F]
+// and scored 1.0, and a leading warning sign took "Refund approved" from 1.0 to
+// 0.667 against the same words. Leading marks are stripped from each piece, and
+// a piece that was only marks is dropped. A keycap is untouched, because its
+// marks follow a digit: "1" + U+FE0F + U+20E3 stays one token distinct from "1".
+const LEADING_MARKS = /^\p{M}+/u;
+
 function splitTokens(text: string): string[] {
   return normalizeText(text)
     .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
     .split(/\s+/)
+    .map((tok) => tok.replace(LEADING_MARKS, ""))
     .filter((tok) => tok.length > 0);
 }
 
