@@ -2244,3 +2244,24 @@ refused on `main` as well, so the row was rewritten to a sentence that is not
 a form. 34 new tests; with the source change reverted 18 fail and 16 controls
 pass. Two shapes are still recorded, one pair per line and JSON with a raw
 `&` inside it, filed as #282. PR #283.
+
+## 2026-12-09 — A mark with no letter before it is not a word (#281)
+
+The text comparison in `src/support/semantic-assert.ts` splits text into
+words and keeps combining marks as part of a word, which is right for an
+accent on a letter. An emoji such as a red heart or a warning sign is often
+followed by an invisible mark, the variation selector U+FE0F. The emoji is
+punctuation and was removed; the selector was left behind and counted as a
+word of its own. So an expected text of a heart and an actual text of a
+warning sign each became the same single word and scored 1.0, a pass, and a
+warning sign in front of "Refund approved" lowered its score against the same
+two words to 0.667. The split now strips marks from the front of each piece
+and drops a piece that was only marks. A heart alone has no words, so the
+existing "no informative tokens" error is raised instead of a pass, and the
+leading warning sign no longer changes the score. A keycap (a digit followed
+by two marks) is left exactly as it was and pinned by a test, because its
+marks follow a digit; treating it as the plain digit would be a second change
+and was not needed here. 19 new tests; with the source change reverted 12
+fail and 7 controls pass. The suite went from 1585 to 1604 tests. The code was
+pushed on 2026-12-08 by a session that was interrupted before writing this
+entry; the figures here were measured again on 2026-12-09. PR #284.
