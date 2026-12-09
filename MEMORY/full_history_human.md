@@ -2265,3 +2265,24 @@ and was not needed here. 19 new tests; with the source change reverted 12
 fail and 7 controls pass. The suite went from 1585 to 1604 tests. The code was
 pushed on 2026-12-08 by a session that was interrupted before writing this
 entry; the figures here were measured again on 2026-12-09. PR #284.
+
+## 2026-12-09 — The leak scan parses the JSON after an `=` wherever it ends (#282)
+
+After #280 the scanner read the JSON in a web-form value only when the value
+was exactly what the standard form parser returns for a pair. Two hand-built
+bodies fell outside that. With one pair per line, the parser sees a single
+pair whose value starts with the first line. With a raw `&` inside the JSON,
+the parser cuts the value at the `&` and neither half is JSON. In both, a key
+written after an escaped newline inside the JSON was sent live, written to
+the recording, and passed the scanner for committed recordings. The scanner
+now walks forward from each `=` that is followed by `{`, `[` or `"`, matching
+brackets and quotes until the value closes, and hands that slice to the JSON
+parse it already had. So the value is read whether it ends at the end of the
+line, at the end of the text, or before more text such as `&channel=general`.
+The walk gives up at the first character that JSON cannot hold at that point,
+which keeps the work proportional to the length of the text: a response of
+32000 lines took about four times as long as one of 8000 lines in every shape
+measured. 48 new tests; with the source change reverted 28 fail and 20
+controls pass. The suite went from 1604 to 1652 tests. A test that asserted
+on the timing ratio was written and removed, because it measures the machine
+it runs on. PR #285.
