@@ -2827,3 +2827,23 @@ context_for_next_session:
   - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed"
 followups: ["#282"]
 ---
+
+---
+session: 2026-12-09T08:19Z
+issue: 281
+branch: session/2026-12-08-0824-issue-281
+focus: A_COMBINING_MARK_WITH_NO_LETTER_OR_DIGIT_BEFORE_IT_TOKENIZED_AS_A_WORD_SO_AN_EMOJI_VARIATION_SELECTOR_MADE_TWO_DIFFERENT_EMOJI_SCORE_1_0
+phase: shipped
+delta:
+  files_changed: 4
+  tests_added: 19
+  suite: "1585 -> 1604 passed (86 -> 87 files) on Node 25.5; the 7 semantic-assert files (118 tests) also green on Node 20.9; lint, typecheck, readme-count, build, scan-committed-cassettes fixtures clean"
+decisions_made: []
+measured: "origin/main 13d627e, inputs built from code points. Before: tokenize(heart + U+FE0F) = [U+FE0F]; expected heart vs actual warning sign passed at 1.0 on the default threshold; expected two check marks vs ERROR + warning sign passed at 0.5; warning sign + Refund approved vs Refund approved at threshold 1 threw SemanticMismatchError 0.667; ok. + U+0301 + fine = [ok, U+0301, fine]. After: [] ; RangeError no informative tokens for both emoji-only expecteds; 1.0; [ok, fine]. Keycap 1 + U+FE0F + U+20E3 is one token before and after. Revert of src/support/semantic-assert.ts: 12 red / 7 green controls of 19. The code commit was pushed on 2026-12-08 by a session that was interrupted before this entry; every figure here was re-measured on 2026-12-09. PR #284 (Closes #281)."
+context_for_next_session:
+  - "SPLITTOKENS_STRIPS_LEADING_MARKS_FROM_EACH_PIECE_AND_DROPS_A_PIECE_THAT_WAS_ONLY_MARKS_the_same_split_serves_caller_stopwords"
+  - "KEYCAP_IS_UNCHANGED_AND_PINNED_1_FE0F_20E3_stays_one_token_distinct_from_1_because_its_marks_follow_a_digit_folding_it_into_the_digit_was_left_out_as_a_second_behaviour_change"
+  - "AN_EMOJI_ONLY_EXPECTED_NOW_THROWS_RANGEERROR_whether_or_not_the_emoji_carries_U_FE0F_a_caller_who_relied_on_the_old_pass_gets_the_no_informative_tokens_message"
+  - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed"
+followups: []
+---

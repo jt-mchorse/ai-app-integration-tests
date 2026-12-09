@@ -134,7 +134,10 @@ expectSemanticallySimilar(
   NFD spellings of one word are one token (#165). Invisible format
   characters (soft hyphen, ZWNJ, ZWJ, word joiner, bidi marks) are
   deleted rather than split on, so a word carrying one is still one token;
-  U+200B zero width space still separates words (#199). A small English seed
+  U+200B zero width space still separates words (#199). A mark with no
+  letter or digit before it is not a word: an emoji's variation selector
+  (U+FE0F) is dropped with the emoji, so an emoji-only `expected` is refused
+  as having no informative tokens (#281). A small English seed
   list ships as default; pass `stopwords` for non-English or
   domain-specific corpora. Caller stopwords are tokenized the same way
   (#221, #239): `"Claude"` drops `claude`, and an elision like `"l'"` or
