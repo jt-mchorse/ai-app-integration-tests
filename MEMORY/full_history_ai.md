@@ -2847,3 +2847,25 @@ context_for_next_session:
   - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed"
 followups: []
 ---
+
+---
+session: 2026-12-09T08:30Z
+issue: 282
+branch: session/2026-12-09-0822-issue-282
+focus: LEAK_SCAN_NEVER_PARSED_JSON_AFTER_AN_EQUALS_WHEN_THE_PAIR_SAT_ON_ITS_OWN_LINE_OR_THE_JSON_HELD_A_RAW_AMPERSAND
+phase: shipped
+delta:
+  files_changed: 3
+  tests_added: 48
+  suite: "1604 -> 1652 passed (87 -> 88 files) on Node 25.5; new file and the 280 file (82 tests) also green on Node 20.9; lint, typecheck, readme-count, build, scan-committed-cassettes fixtures clean"
+decisions_made: []
+measured: "origin/main c770011, recorder + fake upstream + rescan, KEY built at runtime, content-type form-urlencoded. Before: rows L (a=1, line break, payload={json} with sk- after an escaped newline), AMP (payload={json} with a raw ampersand in a string), L with CRLF, and AMP followed by &channel=general were each recorded with 1 live call, 1 cassette, rescan exit 0. After: all four refused, 0 live calls, 0 files; benign L still recorded. Revert of src/cassette.ts: 28 red / 20 green controls of 48. Scan time, median of 7, n=8000 then n=32000, before -> after: lines x_i = i 1.6 -> 1.9 ms and 3.4 -> 6.7 ms; pairs k_i={json} joined by & 10.0 -> 13.2 ms and 37.5 -> 48.2 ms; lines name_i = quoted value 1.8 -> 11.0 ms and 7.1 -> 47.8 ms; lines x_i = {a: i, never closed 1.4 -> 3.3 ms and 5.7 -> 14.5 ms. PR #285 (Closes #282)."
+context_for_next_session:
+  - "JSONAFTEREQUALS_OFFERS_THE_JSON_OBJECT_ARRAY_OR_STRING_THAT_STARTS_AFTER_EACH_EQUALS_AS_A_PARSE_CANDIDATE_its_end_found_by_jsonValueEnd_a_forward_pass_over_brackets_and_quotes"
+  - "LINEAR_BECAUSE_A_PASS_GOES_PAST_A_LATER_EQUALS_ONLY_INSIDE_A_STRING_and_two_overlapping_passes_disagree_about_every_following_quote_so_each_stretch_is_read_at_most_twice"
+  - "THE_280_URLSEARCHPARAMS_CANDIDATES_ARE_KEPT_and_the_candidate_list_is_deduplicated_with_a_Set_before_parsing"
+  - "A_TIMING_RATIO_TEST_WAS_WRITTEN_AND_REMOVED_it_asserts_on_the_host_the_scaling_figures_are_in_the_PR_instead"
+  - "A_VALUE_AFTER_EQUALS_THAT_IS_NOT_JSON_IS_READ_AS_BEFORE_259_243_233_215_untouched"
+  - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed"
+followups: []
+---
