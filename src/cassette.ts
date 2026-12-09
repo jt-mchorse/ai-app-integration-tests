@@ -532,6 +532,77 @@ const FORM_ENCODED_CHAR = /[%+]/;
 const FORM_JSON_VALUE = /=\s*[{["]/;
 
 /**
+ * The index just past the JSON object, array or string literal that starts at
+ * `s[start]`, or -1 when the text there cannot be one (#282).
+ *
+ * One forward pass that only matches brackets and quotes; `JSON.parse` decides
+ * whether the slice really is JSON. It stops at the first character no JSON
+ * text can hold where it stands: outside a string anything but brackets,
+ * `,`, `:`, JSON whitespace and what a number or literal is spelled with, and
+ * inside a string a raw control character. So an `=` is passed only inside a
+ * string, which is what keeps `jsonAfterEquals` linear.
+ */
+function jsonValueEnd(s: string, start: number): number {
+  const open: number[] = [];
+  let i = start;
+  while (i < s.length) {
+    const c = s.charCodeAt(i);
+    if (c === 0x22) {
+      for (i += 1; ; i += 1) {
+        if (i >= s.length) return -1;
+        const ch = s.charCodeAt(i);
+        if (ch === 0x22) break;
+        if (ch < 0x20) return -1;
+        if (ch === 0x5c) i += 1;
+      }
+    } else if (c === 0x7b || c === 0x5b) {
+      open.push(c + 2); // `{` + 2 is `}`, `[` + 2 is `]`
+    } else if (c === 0x7d || c === 0x5d) {
+      if (open.pop() !== c) return -1;
+    } else if (open.length === 0 || !JSON_BETWEEN_BRACKETS.test(s[i])) {
+      return -1;
+    }
+    i += 1;
+    if (open.length === 0) return i;
+  }
+  return -1;
+}
+
+/** Outside a string, inside a JSON object or array: separators, whitespace, numbers, `true`/`false`/`null`. */
+const JSON_BETWEEN_BRACKETS = /[,: \t\n\r0-9a-zA-Z+\-.]/;
+
+/**
+ * Each JSON object, array or string literal that starts right after an `=` in
+ * `v`, wherever it ends (#282).
+ *
+ * #280 read a form value as JSON only when it was exactly what
+ * `URLSearchParams` returns for a pair. That leaves out one pair per line (the
+ * `text/plain` form encoding, where the whole text is a single pair whose
+ * value starts with the first line), JSON holding a raw `&` (the value is cut
+ * there and neither half parses), and both again with text after the JSON. In
+ * each, an escaped `\nsk-...` in the JSON was sent live, written, and passed
+ * the committed-cassette rescan.
+ *
+ * Linear in `v`, with no recursion (visiting each value again overflowed the
+ * stack on 8000 assignment lines, #280). A pass started at one `=` goes past a
+ * later `=` only when that one is inside a string for it; the pass started at
+ * the later `=` then begins outside a string, so the two disagree about every
+ * following quote and no third `=` is inside a string for both. Each `=` is
+ * therefore passed by at most one earlier pass, and each stretch between two
+ * `=` is read at most twice.
+ */
+function jsonAfterEquals(v: string): string[] {
+  const found: string[] = [];
+  for (let eq = v.indexOf("="); eq >= 0; eq = v.indexOf("=", eq + 1)) {
+    let start = eq + 1;
+    while (start < v.length && /\s/.test(v[start])) start += 1;
+    const end = jsonValueEnd(v, start);
+    if (end > 0) found.push(v.slice(start, end));
+  }
+  return found;
+}
+
+/**
  * Whether `v` is a form. A string decoded out of a NON-form string (the
  * remainder of a JSON text after its first `=`, #237) keeps #256's strict
  * shape: under the parsers' shape a remainder such as `===...","top_logprobs":
@@ -787,7 +858,13 @@ function scanTexts(value: unknown, form: string[] = [], depth = 0): string[] {
       if (FORM_JSON_VALUE.test(v) && !FORM_ENCODED_CHAR.test(v)) {
         for (const [, formValue] of new URLSearchParams(v)) candidates.push(formValue);
       }
-      for (const text of candidates) {
+      // And the JSON after an `=` when the value does not end where
+      // `URLSearchParams` ends it (#282): a pair on its own line, a raw `&`
+      // inside the JSON, text after it. Whether or not `v` holds a `%` or `+`:
+      // the decoding below reads `a=1\npayload={...}` as one pair as well.
+      // A value both rules found is parsed once.
+      if (FORM_JSON_VALUE.test(v)) for (const json of jsonAfterEquals(v)) candidates.push(json);
+      for (const text of new Set(candidates)) {
         const t = text.trim();
         // A JSON string literal too (#275): a `"…"` body, an SSE `data: "…"`
         // payload, and a double-encoded body (a proxy that stringifies JSON),
