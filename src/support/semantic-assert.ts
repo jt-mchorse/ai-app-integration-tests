@@ -100,8 +100,15 @@ function splitTokens(text: string): string[] {
 }
 
 // The character-level half of tokenizing.
+//
+// NFC again after lower-casing (#287). Some letters have a precomposed lower
+// case and no precomposed upper case, so their upper-case spelling is a base
+// letter plus marks that the first NFC cannot compose: J + U+030C for U+01F0,
+// and the Greek iota or upsilon with dialytika and tonos. Lower-casing that
+// left j + U+030C, a different token from U+01F0, and the two case spellings
+// of one word scored 0.0.
 function normalizeText(text: string): string {
-  return text.replace(FORMAT_CHARS, "").normalize("NFC").toLowerCase();
+  return text.replace(FORMAT_CHARS, "").normalize("NFC").toLowerCase().normalize("NFC");
 }
 
 // A caller's stopwords, normalized the way tokens are (#221). The set was used

@@ -2914,3 +2914,25 @@ context_for_next_session:
   - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed"
 followups: []
 ---
+
+---
+session: 2026-12-18T08:39Z
+issue: 287
+branch: session/2026-12-18-0836-issue-287
+focus: TOKENIZE_LOWERCASED_AFTER_NFC_SO_THE_UPPER_CASE_SPELLING_OF_A_LETTER_WITH_NO_PRECOMPOSED_UPPER_CASE_WAS_A_DIFFERENT_NON_NFC_TOKEN
+phase: shipped
+delta:
+  files_changed: 4
+  tests_added: 18
+  suite: "1729 -> 1747 passed (89 -> 90 files) on Node 25.5 and on Node 20.9; lint, typecheck, readme-count, build, scan-committed-cassettes fixtures clean on both"
+decisions_made: []
+measured: "origin/main 776efdd, sweep of every code point U+0000..U+10FFFF, letters whose upper-case spelling lower-cases back to them. Before: 23 letters whose upper case tokenized to a different, non-NFC token on Node 20.9 (Unicode 15.0, 1420 pairs swept), 22.19 (16.0, 1447) and 25.5 (17.0, 1475), the same 23 on each, all BMP; U+01F0 + an vs its upper case scored 0; the Greek word with U+0390 vs its upper case scored 0 and expectSemanticallySimilar threw at 0.000; cafe-acute vs its upper case 1. After: 0 on all three; both words score 1. Revert of src/support/semantic-assert.ts on Node 25.5 and 20.9: 10 red / 8 green controls of 18. Full suite not run on Node 22.19, sweep probe only. PR #291 (Closes #287)."
+context_for_next_session:
+  - "NORMALIZETEXT_IS_FORMAT_CHARS_DELETED_THEN_NFC_THEN_LOWERCASE_THEN_NFC_the_first_NFC_is_kept_caller_stopwords_use_the_same_function"
+  - "THE_SWEEP_TEST_HARD_CODES_NO_LIST_AND_NO_COUNT_the_affected_set_depends_on_the_Unicode_version_Node_ships_it_was_23_on_15_0_16_0_and_17_0"
+  - "LOSSY_CASE_PAIRS_AND_LOCALE_CASING_ARE_UNCHANGED_sharp_s_vs_SS_and_Turkish_dotted_i_stay_as_they_were"
+  - "PR_140_FOR_139_EDITS_JACCARDSIMILARITY_IN_THE_SAME_FILE_this_change_is_confined_to_normalizeText_and_a_new_test_file_test_support_test_ts_is_untouched"
+  - "THE_SHELL_ALIASES_sort_TO_isort_use_/usr/bin/sort_when_summarising_logs"
+  - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed"
+followups: []
+---

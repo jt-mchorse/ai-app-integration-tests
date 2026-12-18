@@ -128,10 +128,13 @@ expectSemanticallySimilar(
 ```
 
 **Behavior.**
-- Tokenizes both strings: NFC-normalize, lowercase, strip punctuation,
-  drop stopwords. Combining marks stay part of their word, so vowel
-  signs in Devanagari and other scripts are not stripped, and the NFC and
-  NFD spellings of one word are one token (#165). Invisible format
+- Tokenizes both strings: NFC-normalize, lowercase, NFC-normalize again,
+  strip punctuation, drop stopwords. Combining marks stay part of their
+  word, so vowel signs in Devanagari and other scripts are not stripped,
+  and the NFC and NFD spellings of one word are one token (#165). The
+  second NFC makes the upper- and lower-case spellings of a word one token
+  for the letters that have no single upper-case code point, such as ǰ and
+  ΐ, whose upper case is a base letter plus marks (#287). Invisible format
   characters (soft hyphen, ZWNJ, ZWJ, word joiner, bidi marks) are
   deleted rather than split on, so a word carrying one is still one token;
   U+200B zero width space still separates words (#199). A mark with no
