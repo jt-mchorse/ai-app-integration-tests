@@ -2314,3 +2314,26 @@ uncommitted draft and no tests; the draft's regex-based decoder was replaced
 by the loop and everything was measured again. 77 new tests; with the source
 change reverted 41 fail and 36 controls pass. The suite went from 1652 to
 1729 tests on Node 25.5 and Node 20.9. PR #289.
+
+## 2026-12-18 — The architecture doc's leak-rule count is compared with the scanner (#288)
+
+`docs/architecture.md` said the body scan "rejects on six regexes" and listed
+six. The scanner runs ten: the rule for a credential-shaped value after a
+`key=`-family name (#113), the camelCase join of those names (#251), and the
+two rules that read a bare `token` or `assertion` on form surfaces (#256) were
+each added without the paragraph being touched. The same paragraph had said
+"three" when there were six (#66), and that was fixed by changing the word, so
+nothing stopped it drifting a second time. The paragraph now gives the count
+as numerals (10 in total, 8 that read every text, 2 that read only the form
+surfaces) and names every rule. The list the scanner loops over used to be
+built inside `assertNoLeakedSecrets` on each call; it is now one constant,
+`LEAK_SCAN_CHECKS`, exported from `src/cassette.ts` but not from the package
+entry point, and the function iterates it. A new test reads the three numbers
+from the paragraph and compares them with that list, and treats a count
+written as a word as a failure. The test also keeps one row per rule, with a
+phrase the paragraph must contain and a sample the rule must match, and
+requires as many rows as there are rules, so a new rule fails the test until
+the paragraph describes it. No pattern and no scanning behaviour changed.
+31 new tests; with the doc restored from main 7 fail and 24 controls pass, and
+with an eleventh pattern added to the scanner 4 fail. The suite went from 1729
+to 1760 tests on Node 25.5 and Node 20.9. PR #290.
