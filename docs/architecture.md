@@ -137,9 +137,17 @@ Two checks run before any cassette is written:
    `anthropic-api-key`, `openai-api-key`, `cookie`, etc.) with the
    string `[REDACTED]`.
 2. **Body scan.** `assertNoLeakedSecrets()` serializes the entire
-   cassette and rejects on six regexes: `sk-...`, `sk-ant-...`,
-   `Bearer <token>`, Google `AIza...` keys (#22), HTTP `Basic ...`
-   credentials (#54) -- both auth schemes in any case (#201) -- and URL userinfo `//user:pass@` (#64). The check
+   cassette and rejects on 10 regexes. 8 read every text: `sk-...`,
+   `sk-ant-...`, `Bearer <token>`, Google `AIza...` keys (#22), HTTP
+   `Basic ...` credentials (#54) -- both auth schemes in any case (#201) --
+   URL userinfo `//user:pass@` (#64), a credential-shaped value after a
+   `key=`-family name such as `api-key`, `access_token` or `client_secret`
+   (#113), and the same names joined in camelCase to a longer one (#251).
+   2 read only the form surfaces (the URL, the request headers and form
+   bodies), where a bare `token` or `assertion` is a credential name (#256):
+   one for the plain names and one for the camelCase join of `assertion`.
+   The three numbers are compared with the list the scanner iterates by
+   `test/architecture-doc-leak-pattern-count.test.ts` (#288). The check
    is intentionally broad — false positives are recoverable (rename the
    variable in your test); false negatives commit a credential to git.
 

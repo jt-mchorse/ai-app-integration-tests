@@ -2893,3 +2893,24 @@ context_for_next_session:
   - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed"
 followups: []
 ---
+
+---
+session: 2026-12-18T08:35Z
+issue: 288
+branch: session/2026-12-18-0832-issue-288
+focus: ARCHITECTURE_DOC_SAID_THE_BODY_SCAN_REJECTS_ON_SIX_REGEXES_WHEN_THE_SCANNER_RUNS_TEN_AND_NOTHING_COMPARED_THE_NUMBER_WITH_THE_CODE
+phase: shipped
+delta:
+  files_changed: 4
+  tests_added: 31
+  suite: "1729 -> 1760 passed (89 -> 90 files) on Node 25.5 and on Node 20.9; lint, typecheck, readme-count, build, scan-committed-cassettes fixtures clean on both"
+decisions_made: []
+measured: "origin/main 776efdd. Before: docs/architecture.md said rejects on six regexes; assertNoLeakedSecrets iterated API_KEY_PATTERNS (8) then FORM_SURFACE_PATTERNS (2), 10 in all. After: the paragraph says 10, 8 read every text, 2 read only the form surfaces, and the new test reads the same three numbers from LEAK_SCAN_CHECKS. Revert probes on the new 31-test file: doc restored 7 red / 24 green controls; src/cassette.ts restored 15 red / 16 green; both restored 21 red / 10 green; an eleventh pattern added with the doc left fixed 4 red / 27 green. PR #290 (Closes #288)."
+context_for_next_session:
+  - "LEAK_SCAN_CHECKS_IN_SRC_CASSETTE_TS_IS_THE_ONE_LIST_ASSERTNOLEAKEDSECRETS_ITERATES_exported_from_that_module_only_not_from_src_index_ts_no_pattern_or_behaviour_change"
+  - "THE_DOC_COUNT_IS_NUMERALS_ON_PURPOSE_the_test_reads_rejects_on_N_regexes_N_read_every_text_N_read_only_the_form_surfaces_and_a_count_spelled_as_a_word_is_a_failure"
+  - "ADDING_A_SCANNER_RULE_NEEDS_THREE_EDITS_the_paragraphs_numbers_a_sentence_naming_the_rule_and_a_row_in_FAMILIES_in_test_architecture_doc_leak_pattern_count_test_ts_in_the_scanners_order"
+  - "HISTORICAL_COUNTS_IN_COMMENTS_WERE_LEFT_2_of_the_scanners_7_patterns_in_ci_yml_and_the_other_six_in_src_cassette_ts_describe_the_state_when_they_were_written"
+  - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed"
+followups: []
+---
