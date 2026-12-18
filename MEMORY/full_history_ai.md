@@ -2869,3 +2869,27 @@ context_for_next_session:
   - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed"
 followups: []
 ---
+
+---
+session: 2026-12-18T08:23Z
+issue: 286
+branch: session/2026-12-16-0832-issue-286
+focus: LEAK_SCAN_READ_JSON_EMBEDDED_IN_TEXT_AS_RAW_TEXT_ONLY_SO_A_KEY_AFTER_AN_ESCAPED_LINE_BREAK_WAS_RECORDED_AND_PASSED_THE_RESCAN
+phase: shipped
+delta:
+  files_changed: 4
+  tests_added: 77
+  suite: "1652 -> 1729 passed (88 -> 89 files) on Node 25.5 and on Node 20.9; lint, typecheck, readme-count, scan-committed-cassettes fixtures clean on both; build on Node 25.5"
+decisions_made: []
+measured: "origin/main ebbaca5, recorder + fake upstream + rescan, KEY built at runtime. Before: user text config: + JSON, user text with pretty-printed JSON, text/plain upstream said JSON and failed, JSON error whose message is 400 + JSON, and SSE data: got + JSON were each recorded with 1 live call, 1 cassette, rescan exit 0; the two controls (payload= + JSON, body is the JSON itself) were refused. After: all seven refused, 0 live calls for the three request rows, 1 for the four response rows, 0 files. Revert of src/cassette.ts: 41 red / 36 green of 77; the 36 green are 5 refuse controls, 26 accept rows, 4 recorder controls and 1 rescan control. The worktree was left by a session interrupted on 2026-12-16 with an uncommitted draft and no tests; every figure here was measured on 2026-12-18. PR #289 (Closes #286)."
+context_for_next_session:
+  - "SCANTEXTS_PUSHES_A_SECOND_VIEW_OF_EVERY_STRING_THAT_HOLDS_A_BACKSLASH_with_its_JSON_escapes_decoded_where_they_stand_next_to_the_raw_string_text_for_the_patterns_only_not_parsed_not_counted_toward_the_nesting_cap_not_a_form_surface"
+  - "A_RUN_OF_BACKSLASHES_BEFORE_AN_ESCAPE_CHARACTER_IS_ONE_ESCAPE_so_nested_JSON_is_read_at_any_depth_in_one_pass_and_an_escaped_backslash_before_n_is_over_read_as_a_line_break_which_can_only_add_a_refusal"
+  - "THE_DECODER_IS_A_FORWARD_LOOP_NOT_A_REGEX_the_interrupted_draft_used_a_regex_replace_and_was_rewritten_large_input_rows_carry_no_timing_assertion"
+  - "A_TABLE_ROW_BUILT_FROM_A_REFUSAL_OF_THE_NEW_BEHAVIOUR_MADE_THE_FILE_FAIL_TO_LOAD_AGAINST_UNFIXED_CODE_the_first_revert_probe_reported_no_tests_build_such_rows_from_refusals_main_already_makes"
+  - "THE_LEAK_LOCATION_FOR_A_RESPONSE_READS_in_the_response_not_in_the_response_body"
+  - "ESCAPES_OF_OTHER_GRAMMARS_ARE_NOT_DECODED_backslash_x41_backslash_quote_HTML_entities_and_259_243_233_215_are_untouched_no_hash_or_cassette_format_change"
+  - "THE_ARCHITECTURE_DOC_SYMBOL_LOCK_REJECTS_A_BACKTICKED_uXXXX_the_section_says_backslash_u_with_four_hex_digits"
+  - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed"
+followups: []
+---
