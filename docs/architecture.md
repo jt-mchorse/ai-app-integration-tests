@@ -532,3 +532,43 @@ more times in a JSON-in-a-string object was written. At the cap, a candidate
 that still parses as JSON now refuses the cassette, the way invalid JSON and a
 repeated key already do. The URL-decode and multipart passes, which the old
 early return also skipped, run at the cap too.
+
+### The leak scan reads JSON escapes decoded wherever they stand (#286)
+
+`scanTexts` parses the JSON a string holds only where it can find the JSON's
+start: the whole string, a line, an SSE `data:` payload, a form value, the
+text after an `=` (#280, #282). JSON after anything else was scanned as raw
+text only: `config: {...}` in a prompt, pretty-printed JSON pasted into one,
+`upstream said {...} and failed`, an error message `400 {...}`, an SSE
+`data: got {...}` or `id:` line, a header value. In raw text an escaped line
+break is the two characters `\` and `n`, so a key right after it has a word
+character in front and the leading `\b` of the `sk-`, `Bearer`, `AIza` and
+`Basic` patterns never fires; escaped quotes keep the `key=` family off an
+`access_token`, and escaped slashes hide a userinfo URL. Each was sent live,
+written, and passed the committed-cassette rescan.
+
+Listing more prefixes does not end, so the scan no longer has to find the
+JSON. For every string that holds a backslash, `scanTexts` also pushes a
+second view with the JSON escapes decoded where they stand (`\n`, `\r`, `\t`,
+`\b`, `\f`, `\"`, `\/`, and `\u` with four hex digits), next to the raw string. Both are
+scanned, so nothing the raw text matches is lost. The decoded view is text
+for the patterns only: it is not parsed, not counted toward
+`MAX_NESTED_JSON_DEPTH`, and not added to the form surfaces.
+
+A run of backslashes before an escape character is read as one escape,
+however long the run. JSON nested in a JSON string doubles the backslashes at
+each level, so one pass reads every depth. The cost is an over-read where
+the run is itself an escaped backslash: `C:\\new` in JSON is the path
+`C:\new`, and the decoded view reads it as `C:`, a line break and `ew`. That
+can only add a refusal, and only when what follows the run is
+credential-shaped. A run that ends in anything else (`\d`, `\s`, `\x41`, a
+path separator) is left alone, so Windows paths, regex source, LaTeX and the
+scanner's own refusal message (which quotes a pattern full of `\b`) still
+record. Escapes of other grammars (`\x41`, `\'`, HTML entities) are not
+decoded here.
+
+The decoder is one forward loop with no regular expression over the
+backslash runs, so its cost is linear in the string.
+`test/leak-scanner-json-escapes-in-text.test.ts` pins the refuse and accept
+tables, through the recorder and through
+`scripts/scan-committed-cassettes.ts`, including large inputs.

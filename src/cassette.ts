@@ -602,6 +602,78 @@ function jsonAfterEquals(v: string): string[] {
   return found;
 }
 
+/** What each single-character JSON escape stands for (#286). */
+const JSON_ESCAPE_CHARS = new Map<string, string>([
+  ['"', '"'],
+  ["/", "/"],
+  ["b", String.fromCharCode(8)],
+  ["f", String.fromCharCode(12)],
+  ["n", String.fromCharCode(10)],
+  ["r", String.fromCharCode(13)],
+  ["t", String.fromCharCode(9)],
+]);
+
+/** The four hex digits of a `\uXXXX` escape. */
+const FOUR_HEX = /^[0-9a-fA-F]{4}$/;
+
+/**
+ * `v` with its JSON escapes decoded, wherever they are (#286).
+ *
+ * The scan parsed JSON only where it could find the JSON's start: a whole
+ * string, a line, an SSE `data:` payload, a form value, the text after an `=`
+ * (#280, #282). JSON after anything else (`config: {...}`, `400 {...}`, a
+ * sentence, pretty-printed JSON pasted into a prompt, an SSE `id:` field, a
+ * header value) was read as raw text only, where `\n` is the two characters
+ * `\` and `n`. A key right after it has a word character in front, so the
+ * leading `\b` of `sk-`, `Bearer`, `AIza` and `Basic` never fires, and `\"`
+ * around a name keeps the `key=` family off an `access_token`. Each was sent
+ * live, written, and passed the committed-cassette rescan. Listing prefixes
+ * does not end, so this view does not look for the JSON at all: it decodes
+ * the escapes where they stand, and the patterns read the credential with
+ * its real neighbour.
+ *
+ * A run of backslashes before an escape character is read as one escape,
+ * however long the run. JSON nested in a JSON string doubles the backslashes
+ * at each level (`\\n`, `\\\"`), so one pass covers every depth and needs no
+ * cap. That over-reads text where the run is itself escaped (`C:\\new` in
+ * JSON is the path `C:\new`, and is read here as `C:` and a line break): a
+ * leak guard may refuse too much there, and the caller scans the raw string
+ * as well, so nothing the raw text shows is lost. A run that ends in anything
+ * else (`\d`, `\s`, `\x41`, a path separator) is left as it is.
+ *
+ * One forward pass, written as a loop so there is no pattern to backtrack:
+ * each backslash run is walked once and the search resumes after it.
+ */
+function jsonEscapesDecoded(v: string): string {
+  const parts: string[] = [];
+  let copied = 0; // `v` before this index is already in `parts`
+  for (let run = v.indexOf("\\"); run >= 0; ) {
+    let end = run + 1;
+    while (end < v.length && v.charCodeAt(end) === 0x5c) end += 1;
+    // `end` is the first character after the run.
+    let decoded: string | undefined;
+    let next = end;
+    if (end < v.length) {
+      const hex = v[end] === "u" ? v.slice(end + 1, end + 5) : "";
+      if (FOUR_HEX.test(hex)) {
+        decoded = String.fromCharCode(parseInt(hex, 16));
+        next = end + 5;
+      } else {
+        decoded = JSON_ESCAPE_CHARS.get(v[end]);
+        if (decoded !== undefined) next = end + 1;
+      }
+    }
+    if (decoded !== undefined) {
+      parts.push(v.slice(copied, run), decoded);
+      copied = next;
+    }
+    run = v.indexOf("\\", next);
+  }
+  if (copied === 0) return v;
+  parts.push(v.slice(copied));
+  return parts.join("");
+}
+
 /**
  * Whether `v` is a form. A string decoded out of a NON-form string (the
  * remainder of a JSON text after its first `=`, #237) keeps #256's strict
@@ -795,7 +867,9 @@ function readDispositionNames(params: string, backslashEscapes: boolean): string
 /**
  * Every text the patterns must see in `value` (#183): its serialisation, every
  * string inside it as the string itself, and the same again for any JSON a
- * string holds (a JSON response body, each SSE `data:` payload).
+ * string holds (a JSON response body, each SSE `data:` payload). JSON that
+ * starts somewhere the scan does not look is still read with its escapes
+ * decoded (`jsonEscapesDecoded`, #286).
  *
  * Scanning only `JSON.stringify(view)` read a string field the way it is
  * escaped, not what it says. Inside a response body, an SSE frame or a raw
@@ -822,6 +896,14 @@ function scanTexts(value: unknown, form: string[] = [], depth = 0): string[] {
   const visit = (v: unknown, strict = false): void => {
     if (typeof v === "string") {
       out.push(v);
+      // And as it reads with its JSON escapes decoded (#286), for JSON that
+      // none of the candidates below starts at. Not offered to the parse or
+      // to `form`: it is text for the patterns, and the raw `v` stays beside
+      // it.
+      if (v.includes("\\")) {
+        const decoded = jsonEscapesDecoded(v);
+        if (decoded !== v) out.push(decoded);
+      }
       const formShaped = isForm(v, strict);
       if (formShaped) form.push(v);
       // An SSE line ends at ANY of `\r\n`, `\r` or `\n`, the three forms

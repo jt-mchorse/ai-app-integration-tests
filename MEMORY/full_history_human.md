@@ -2286,3 +2286,31 @@ measured. 48 new tests; with the source change reverted 28 fail and 20
 controls pass. The suite went from 1604 to 1652 tests. A test that asserted
 on the timing ratio was written and removed, because it measures the machine
 it runs on. PR #285.
+
+## 2026-12-18 — The leak scan reads JSON escapes decoded wherever they stand (#286)
+
+The scanner parsed JSON held inside a string only where it could find the
+JSON's start: the whole string, a line, an SSE `data:` payload, a form value,
+or the text after an `=`. JSON after anything else was read as raw text:
+`config: {...}` in a prompt, pretty-printed JSON pasted into one, an upstream
+error such as `upstream said {...} and failed` or `400 {...}`, an SSE line
+`data: got {...}`. In raw text an escaped line break is a backslash and the
+letter `n`, so a key written right after it has a letter in front of it and
+the key patterns, which need a word boundary there, do not match. Each of
+those five shapes was sent live, written to the recording, and passed the
+scanner for committed recordings. Adding one more prefix to look for is what
+#280 and #282 did, and the list has no end. So the scanner now also reads
+every string that holds a backslash a second time with its JSON escapes
+decoded in place, beside the raw string, and does not need to find the JSON
+at all. A run of backslashes before an escape letter counts as one escape,
+which covers JSON nested inside JSON at any depth in a single pass. The cost
+is that an escaped backslash followed by `n` (a Windows path written inside
+JSON) is read as a line break; that can only cause an extra refusal, and only
+when what follows looks like a credential. Windows paths, regex source, LaTeX
+and the scanner's own refusal message still record. The decoder is a plain
+forward loop, so its work is proportional to the length of the text. The
+worktree had been left by a session that was cut off on 2026-12-16 with an
+uncommitted draft and no tests; the draft's regex-based decoder was replaced
+by the loop and everything was measured again. 77 new tests; with the source
+change reverted 41 fail and 36 controls pass. The suite went from 1652 to
+1729 tests on Node 25.5 and Node 20.9. PR #289.
