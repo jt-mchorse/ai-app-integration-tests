@@ -2337,3 +2337,25 @@ the paragraph describes it. No pattern and no scanning behaviour changed.
 31 new tests; with the doc restored from main 7 fail and 24 controls pass, and
 with an eleventh pattern added to the scanner 4 fail. The suite went from 1729
 to 1760 tests on Node 25.5 and Node 20.9. PR #290.
+
+## 2026-12-18 — Both case spellings of a word are one token (#287)
+
+`tokenize` normalized text to NFC and then lower-cased it. A few letters have
+a single lower-case code point but no single upper-case one: the upper case
+of `ǰ` is `J` followed by a combining caron, and the upper case of `ΐ` is
+three code points. NFC cannot compose those, and lower-casing them left a
+base letter plus marks, which is not NFC and is not the token the lower-case
+spelling gives. A word containing such a letter and the same word in upper
+case shared no token and scored 0.0. A sweep of every code point found 23
+such letters, the same 23 on Node 20.9 (Unicode 15.0), Node 22.19 (16.0) and
+Node 25.5 (17.0). The fix is one line: normalize to NFC a second time, after
+lower-casing. The first NFC is kept, and caller stopwords go through the same
+function. After the fix the sweep finds none. The new tests run the sweep at
+test time and hard-code neither the list nor the count, because both depend
+on the Unicode version Node ships; they also check that every token is NFC
+and that a token tokenizes to itself. Pairs where upper-casing loses
+information, such as `ß` and `SS`, and locale casing are left as they were.
+The change stays inside `normalizeText`, away from `jaccardSimilarity`, which
+the open PR #140 edits. 18 new tests; with the source change reverted 10 fail
+and 8 controls pass. The suite went from 1729 to 1747 tests on Node 25.5 and
+Node 20.9. PR #291.
