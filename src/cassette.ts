@@ -499,6 +499,20 @@ const FORM_SURFACE_PATTERNS: Array<RegExp> = [
 ];
 
 /**
+ * Every regex `assertNoLeakedSecrets` runs, in the order it runs them, each
+ * with the texts it reads: `"all"` is every text in the cassette, `"form"` the
+ * form surfaces only. This is the one list the scanner iterates, so its length
+ * is the number of rules. Exported from this module (not from `src/index.ts`)
+ * so `test/architecture-doc-leak-pattern-count.test.ts` can compare that
+ * number with the one `docs/architecture.md` states (#288): the doc said
+ * "three regexes" when there were six (#66) and "six" when there were ten.
+ */
+export const LEAK_SCAN_CHECKS: ReadonlyArray<readonly [RegExp, "all" | "form"]> = [
+  ...API_KEY_PATTERNS.map((p) => [p, "all"] as const),
+  ...FORM_SURFACE_PATTERNS.map((p) => [p, "form"] as const),
+];
+
+/**
  * A whole string in `application/x-www-form-urlencoded` shape (#256): one or
  * more `name=value` pairs joined by `&`, a name of URL-safe characters, and no
  * whitespace anywhere. A JSON text or an SSE frame never has this shape (`{`,
@@ -1068,11 +1082,7 @@ export function assertNoLeakedSecrets(cassette: CassetteV1): void {
   const whole = surfaceTexts(view, false);
   const form = [...whole.form];
   for (const [, part, , isFormSurface] of LEAK_LOCATIONS) if (isFormSurface(view)) form.push(...scanTexts(part(view)));
-  const checks: Array<[RegExp, "all" | "form"]> = [
-    ...API_KEY_PATTERNS.map((p): [RegExp, "all"] => [p, "all"]),
-    ...FORM_SURFACE_PATTERNS.map((p): [RegExp, "form"] => [p, "form"]),
-  ];
-  for (const [pattern, surface] of checks) {
+  for (const [pattern, surface] of LEAK_SCAN_CHECKS) {
     if (!(surface === "all" ? whole.all : form).some((t) => pattern.test(t))) continue;
     const found = LEAK_LOCATIONS.find(([, part, , isFormSurface]) =>
       surfaceTexts(part(view), isFormSurface(view))[surface].some((t) => pattern.test(t)),
