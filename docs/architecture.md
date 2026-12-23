@@ -148,8 +148,14 @@ Two checks run before any cassette is written:
    one for the plain names and one for the camelCase join of `assertion`.
    The three numbers are compared with the list the scanner iterates by
    `test/architecture-doc-leak-pattern-count.test.ts` (#288). The check
-   is intentionally broad — false positives are recoverable (rename the
-   variable in your test); false negatives commit a credential to git.
+   is intentionally broad — a false positive in something the test wrote
+   is recoverable (rename the variable in your test); false negatives
+   commit a credential to git. A response is not something the test
+   wrote, so one refused after the live call has no such recovery. For
+   that reason the name rules do not read an environment-variable
+   reference standing alone as the value (`process.env.NAME`,
+   `import.meta.env.NAME`) as a credential (#293); a value that only
+   starts with or contains one is still refused.
 
 The CI job `no-leaked-secrets` re-runs the body scan against every
 committed cassette so a new leak in any future cassette fails the build.
