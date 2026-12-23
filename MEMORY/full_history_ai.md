@@ -2958,3 +2958,26 @@ context_for_next_session:
   - "NOT_VERIFIED_Linux_and_the_real_API_everything_ran_against_canned_responses_or_the_replay_stub"
 followups: []
 ---
+
+---
+session: 2026-12-23T09:05Z
+issue: 293
+branch: session/2026-12-23-0856-issue-293
+focus: LEAK_SCAN_NAME_RULES_READ_APIKEY_PROCESS_ENV_ANTHROPIC_API_KEY_AS_A_CREDENTIAL_SO_A_RESPONSE_QUOTING_THE_SDK_CONSTRUCTOR_LINE_WAS_REFUSED_AFTER_THE_LIVE_CALL
+phase: shipped
+delta:
+  files_changed: 5
+  tests_added: 232
+  suite: "1778 -> 2010 passed (91 -> 92 files) on Node 25.5 and on Node 20.9; lint, typecheck, readme-count, build, scan-committed-cassettes fixtures clean on both"
+decisions_made: []
+measured: "origin/main ae3ceae, fake upstream. Before: a /v1/messages response holding apiKey: process.env.ANTHROPIC_API_KEY gave liveCalls=1 cassettes=0 and threw unredacted secret; after: liveCalls=1 cassettes=1. Shape table 51 rows x 6 surfaces: 96 reference cells refused on main and recorded after; 156 secret and identifier-path cells refused on main and all 156 still refused; 54 never-matched cells record on both. Name table 29 names x 6 values x 6 surfaces: 636 secret cells refused before and after, reference cells recorded 30 of 348 before and 348 of 348 after. Revert of src/cassette.ts: 78 red / 154 green controls of 232. Neighbouring wrong fix (drop the dot from the value class, built from unfixed code): 114 red, all in the new file, 0 red in the 1778 existing tests; it stops refusing 138 of 156 and 477 of 636 secret cells. PR #295 (Closes #293)."
+context_for_next_session:
+  - "CREDENTIAL_VALUE_NOW_CARRIES_ONE_NEGATIVE_LOOKAHEAD_NOT_ONLY_AN_ENV_REFERENCE_the_value_class_is_unchanged_and_the_rule_count_is_still_10"
+  - "EXEMPT_ONLY_WHEN_THE_WHOLE_RUN_OF_VALUE_CHARACTERS_IS_process_env_NAME_OR_import_meta_env_NAME_alone_or_joined_by_double_pipe_or_double_question_mark_the_prefix_matches_in_any_letter_case_in_all_four_rules"
+  - "A_LONG_REFERENCE_WITH_A_24_PLUS_FALLBACK_LITERAL_AFTER_OPTIONAL_WHITESPACE_QUOTES_BACKSLASH_OR_PAREN_IS_STILL_REFUSED_a_fallback_inside_a_function_call_after_a_long_reference_was_refused_on_main_and_records_now"
+  - "PRE_EXISTING_AND_UNCHANGED_a_short_reference_with_a_hard_coded_fallback_apiKey_process_env_KEY_or_a_32_hex_literal_records_on_main_and_here_because_the_run_after_the_name_is_under_24"
+  - "STILL_REFUSED_process_env_NAME_dot_trim_a_sentence_final_process_env_NAME_dot_settings_NAME_and_env_NAME"
+  - "THE_EXISTING_SUITE_DID_NOT_PIN_A_DOT_IN_THE_FIRST_24_CHARACTERS_OF_A_VALUE_test_leak_scanner_env_reference_test_ts_now_does_rows_live_in_test_support_env_reference_rows_ts"
+  - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed"
+followups: []
+---
