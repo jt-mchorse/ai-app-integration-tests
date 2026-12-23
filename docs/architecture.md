@@ -219,7 +219,7 @@ The pages are client components driving `fetch` against their sibling
 are exported functions — tests import them directly and call with a
 synthetic `Request`, no Next.js server needed.
 
-Eleven vitest suites in `example-app/test/`:
+Twelve vitest suites in `example-app/test/`:
 
 - **`error-route.test.ts`** — no Anthropic call at all (validation +
   synthetic `shape` paths return early). 4 tests.
@@ -243,6 +243,10 @@ Eleven vitest suites in `example-app/test/`:
   model finished: a `max_tokens` turn (no tool runs from it), a `refusal` or
   `pause_turn`, or a model still calling tools after the last turn is a 502
   naming why (#179). 7 tests.
+- **`tools-route-calculate.test.ts`** — `calculate` refuses a number written
+  with a leading zero (`010 + 1` and `08 + 1` were both 9) and a result that is
+  not a finite number (`1/0` was `value: null`), as a tool error in both the
+  HTTP response and the `tool_result` the model is sent (#292). 60 tests.
 - **`api-key.test.ts`** — an empty or whitespace `ANTHROPIC_API_KEY`
   falls back to the placeholder in all three routes instead of reaching the
   SDK as `""` (#102). 15 tests.
@@ -259,7 +263,7 @@ Eleven vitest suites in `example-app/test/`:
   call with JSON, so `/api/tools` runs a tool to a final answer and `/api/error`
   -> `upstream` reports a 404 `not_found_error` under
   `ANTHROPIC_TEST_MODE=replay`; a `stream: true` call still gets the canned SSE
-  (#209). 6 tests.
+  (#209), and a `calculate` error reaches the final answer (#292). 8 tests.
 
 Run locally:
 

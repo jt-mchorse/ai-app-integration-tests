@@ -16,7 +16,9 @@ import { readApiKey } from "../../../api-key";
  *   still calling tools when the two turns run out (#179).
  *
  * Two tools ship: `get_weather` returns canned weather; `calculate` evaluates
- * a simple arithmetic expression. Both are pure functions of the input so
+ * a simple arithmetic expression, and answers `{ error }` in place of a value
+ * for a number written with a leading zero or a result that is not a finite
+ * number (#292). Both are pure functions of the input so
  * cassette playback is deterministic — the model's choice of tool depends
  * only on the recorded API response.
  */
@@ -56,14 +58,30 @@ function executeTool(name: string, input: unknown): unknown {
     if (!/^[0-9+\-*/(). ]+$/.test(expression)) {
       return { error: "expression contains unsupported characters" };
     }
+    // A number written with a leading zero is refused, not guessed at (#292).
+    // In a sloppy-mode function body `010` is a legacy octal literal (8) while
+    // `08` is decimal, so `010 + 1` and `08 + 1` were both 9. A digit run that
+    // starts a number is one not preceded by a digit or a `.`, which leaves
+    // `0`, `0.5`, `1.05` and `100` alone.
+    if (/(?<![0-9.])0[0-9]/.test(expression)) {
+      return { error: "a number with a leading zero is ambiguous (octal or decimal); write it without the leading zero" };
+    }
+    let value: unknown;
     try {
       // Function constructor avoids `eval`'s scope leak; same restriction
-      // surface, narrower side effects.
-      const value: unknown = new Function(`return (${expression});`)();
-      return { expression, value };
+      // surface, narrower side effects. `"use strict"` makes the language
+      // itself refuse a legacy octal literal, behind the check above.
+      value = new Function(`"use strict"; return (${expression});`)();
     } catch {
       return { error: "expression did not evaluate" };
     }
+    // `1/0`, `0/0` and an overflowing literal are Infinity or NaN, which
+    // `JSON.stringify` writes as `null`: the model and the caller both got
+    // `value: null` with no error (#292). `/1/` is a RegExp, not a number.
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      return { error: "expression did not produce a finite number" };
+    }
+    return { expression, value };
   }
   return { error: `unknown tool: ${name}` };
 }

@@ -75,6 +75,27 @@ describe("/api/tools under the stub", () => {
     expect(json.toolCalls.map((t) => [t.name, t.input])).toEqual([["get_weather", { city: "Paris" }]]);
     expect(json.finalText).toContain("sunny");
   });
+
+  // #292: through the stub, the way the dev server's `/tools` page reaches it.
+  it.each([
+    ["What is 010 + 1?", "010 + 1", /leading zero/],
+    ["What is 1/0?", "1/0", /finite number/],
+  ])("%s is a calculate error in the result and in the answer", async (query, expression, error) => {
+    const res = await toolsPOST(post({ query }));
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as {
+      toolCalls: Array<{ name: string; input: unknown; result: Record<string, unknown> }>;
+      finalText: string;
+    };
+    expect(json.toolCalls).toHaveLength(1);
+    expect(json.toolCalls[0]?.name).toBe("calculate");
+    expect(json.toolCalls[0]?.input).toEqual({ expression });
+    expect(String(json.toolCalls[0]?.result.error)).toMatch(error);
+    expect(json.toolCalls[0]?.result).not.toHaveProperty("value");
+    // The stub's final answer quotes the tool_result the route sent it.
+    expect(json.finalText).toMatch(error);
+    expect(json.finalText).not.toContain("null");
+  });
 });
 
 describe("/api/error under the stub", () => {
