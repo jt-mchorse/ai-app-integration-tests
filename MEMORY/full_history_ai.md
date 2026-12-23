@@ -2936,3 +2936,25 @@ context_for_next_session:
   - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed"
 followups: []
 ---
+
+---
+session: 2026-12-23T09:03Z
+issue: 292
+branch: session/2026-12-23-0856-issue-292
+focus: EXAMPLE_APP_CALCULATE_READ_A_LEADING_ZERO_NUMBER_AS_OCTAL_AND_RETURNED_VALUE_NULL_FOR_A_DIVISION_BY_ZERO
+phase: shipped
+delta:
+  files_changed: 5
+  tests_added: 62
+  suite: "example-app 108 -> 170 passed (11 -> 12 files) and root 1778 passed (91 files) on Node 25.5 and on Node 20.9; lint, typecheck, both readme-count checks, both builds, scan-committed-cassettes fixtures clean on both; Playwright 7 passed on Node 25.5"
+decisions_made: []
+measured: "origin/main ae3ceae, route handler with a canned tool_use turn, 80 expressions. Before: 010 + 1 = 9, 08 + 1 = 9, 0100 * 2 = 128, 08.5 = 8.5; 1/0, 0/0, -1/0, 9**9**9 and a 400-digit literal gave value null; /1/ gave value {} and /1/ + 1 gave the string /1/1; all HTTP 200 and the model was sent the same object. After: 24 of the 80 rows changed, each to a leading-zero error or a finite-number error, still HTTP 200, same object to the model. Brute force over 1111110 strings up to 6 characters: strict mode refused 0 strings the text check accepted. Revert of example-app/app/api/tools/route.ts: 28 red / 40 green of 68 in the two touched files; the 40 are 6 pre-existing stub tests and 34 controls. With only the use strict line removed: 0 red of 68. PR #294 (Closes #292)."
+context_for_next_session:
+  - "CALCULATE_REFUSES_A_LEADING_ZERO_NUMBER_IT_DOES_NOT_READ_IT_AS_DECIMAL_the_text_check_is_a_0_followed_by_a_digit_not_preceded_by_a_digit_or_a_dot_and_use_strict_in_the_evaluated_body_is_a_second_line_with_no_test_of_its_own"
+  - "A_RESULT_THAT_IS_NOT_A_FINITE_NUMBER_IS_A_TOOL_ERROR_AT_HTTP_200_the_check_is_on_typeof_as_well_because_a_regex_literal_fits_the_allowed_character_set"
+  - "NOT_CHANGED_integers_above_MAX_SAFE_INTEGER_lose_precision_silently_the_double_star_operator_is_accepted_and_1)//2_evaluates_to_1_because_the_comment_swallows_the_closing_parenthesis"
+  - "THE_ARCHITECTURE_DOC_STATES_THE_EXAMPLE_APP_SUITE_COUNT_AS_A_WORD_Twelve_and_a_root_test_compares_it_with_the_directory_a_new_example_app_test_file_fails_the_ROOT_suite_until_the_word_and_the_per_file_entry_are_updated"
+  - "A_NEW_EXAMPLE_APP_TEST_CHANGES_THE_README_SENTENCE_of_N_tests_in_M_files_checked_by_check_readme_test_count_mjs_with_the_example_app_flag"
+  - "NOT_VERIFIED_Linux_and_the_real_API_everything_ran_against_canned_responses_or_the_replay_stub"
+followups: []
+---
