@@ -2359,3 +2359,28 @@ The change stays inside `normalizeText`, away from `jaccardSimilarity`, which
 the open PR #140 edits. 18 new tests; with the source change reverted 10 fail
 and 8 controls pass. The suite went from 1729 to 1747 tests on Node 25.5 and
 Node 20.9. PR #291.
+
+## 2026-12-23 — `calculate` refuses a leading-zero number and a non-finite result (#292)
+
+The example app's `calculate` tool evaluated its expression with
+`new Function`, whose body is sloppy-mode JavaScript. There `010` is a legacy
+octal literal and `08` is decimal, so `010 + 1` and `08 + 1` were both 9.
+`1/0` and `0/0` are Infinity and NaN, which JSON writes as `null`, so the
+caller and the model both received `value: null` with no error. A number
+written with a leading zero is now refused with the tool's existing error
+shape rather than read as decimal: it has two defensible readings, and an
+error that names the problem lets the model resend the number. The refusal is
+a check on the text plus `"use strict"` in the evaluated body; a brute-force
+comparison over 1,111,110 short strings found nothing strict mode refuses
+that the text check accepts. A result that is not a finite number is an
+error as well, and that check also covers a regular-expression literal, which
+fits inside the allowed characters and used to come back as `{}`. Of 80
+expressions run before and after, 24 changed, all still at HTTP 200 with the
+same object in the response and in the tool result sent to the model. Left
+as they were and listed in the PR: integers above the safe-integer limit
+lose precision, `**` is accepted, and `1)//2` evaluates to 1 because the
+comment swallows the closing parenthesis. 62 new example-app tests; with the
+route restored from main 28 of the 68 tests in the two touched files fail
+and 40 pass (6 older tests and 34 controls). The `"use strict"` line has no
+test of its own. The example-app suite went from 108 tests in 11 files to
+170 in 12; the root suite is 1778 on Node 25.5 and Node 20.9. PR #294.
