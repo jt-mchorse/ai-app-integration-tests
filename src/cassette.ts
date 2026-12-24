@@ -328,12 +328,55 @@ const CREDENTIAL_NAMES =
  * match, so the request went out live, the secret was written to the cassette,
  * and the committed-cassette rescan passed it.
  */
-const CREDENTIAL_VALUE = String.raw`["']?\s*[=:]\s*["']?([A-Za-z0-9_\-.+/=~]{24,})`;
+const CREDENTIAL_VALUE_CLASS = String.raw`[A-Za-z0-9_\-.+/=~]`;
 
 /** Each letter `x` as `[xX]`: a case-insensitive name in a case-sensitive pattern (#251). */
 function anyCase(source: string): string {
   return source.replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase()}]`);
 }
+
+/**
+ * A reference to an environment variable in JavaScript source:
+ * `process.env.NAME` or `import.meta.env.NAME`, `NAME` an identifier (#293).
+ * `anyCase` because this is used both in `/i` patterns and in the
+ * case-sensitive camelCase ones, and one text must read the same in both.
+ */
+const ENV_REFERENCE = `(?:${anyCase(String.raw`process\.env|import\.meta\.env`)})${String.raw`\.[A-Za-z_][A-Za-z0-9_]*`}`;
+
+/**
+ * Fails where the value that starts here is an environment-variable reference
+ * and nothing else (#293).
+ *
+ * `.` and `_` are value characters, so `apiKey: process.env.ANTHROPIC_API_KEY`,
+ * the constructor line of the JavaScript SDK's README, was a 29-character
+ * credential. A model that quotes that line could not be recorded: the refusal
+ * comes after the live call, and a response is not something the test wrote,
+ * so there was nothing to rename. The Python spelling recorded only because
+ * `(` and `"` end the run.
+ *
+ * The exemption is on the shape of the WHOLE run of value characters, not on a
+ * prefix, and the class is not narrowed:
+ *   - after the reference the next character must not be a value character,
+ *     so `process.env.sk-ant-...`, `process.env.NAME.sk-...`,
+ *     `process.env.NAME=...` and `process.env.` + base64 are still values;
+ *   - references joined by `||` or `??` are one reference, taken to the last
+ *     of them (the third lookahead: a shorter chain is not tried);
+ *   - a `||` / `??` fallback that is itself a 24+ character value
+ *     (`process.env.NAME || "<hard-coded key>"`, quoted in any way, escaped
+ *     or parenthesised) keeps the refusal the long reference used to cause.
+ * Spellings whose run is cut short by a bracket, quote or `$`
+ * (`process.env["NAME"]`, `os.environ[...]`, `os.getenv(...)`,
+ * `Deno.env.get(...)`, `ENV[...]`, `${NAME}`, `$NAME`) never matched and need nothing.
+ * `test/leak-scanner-env-reference.test.ts` pins both tables.
+ */
+const ENV_FALLBACK = String.raw`\s*(?:\|\||\?\?)\s*`;
+const NOT_ONLY_AN_ENV_REFERENCE =
+  `(?!${ENV_REFERENCE}(?:${ENV_FALLBACK}${ENV_REFERENCE})*(?!${CREDENTIAL_VALUE_CLASS})` +
+  `(?!${ENV_FALLBACK}${ENV_REFERENCE})(?!${ENV_FALLBACK}${String.raw`[\s(\\"'`}\`]*${CREDENTIAL_VALUE_CLASS}{24,}))`;
+
+/** `=` or `:` with optional quotes, then a 24+ character value that is not only an environment reference. */
+const CREDENTIAL_VALUE =
+  String.raw`["']?\s*[=:]\s*["']?` + `${NOT_ONLY_AN_ENV_REFERENCE}(${CREDENTIAL_VALUE_CLASS}{24,})`;
 
 /**
  * Belt-and-suspenders check (D-004): scan the entire serialized cassette for

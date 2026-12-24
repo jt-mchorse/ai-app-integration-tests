@@ -2384,3 +2384,28 @@ route restored from main 28 of the 68 tests in the two touched files fail
 and 40 pass (6 older tests and 34 controls). The `"use strict"` line has no
 test of its own. The example-app suite went from 108 tests in 11 files to
 170 in 12; the root suite is 1778 on Node 25.5 and Node 20.9. PR #294.
+
+## 2026-12-23 — An environment-variable reference is not a credential (#293)
+
+The leak scanner's name rules read the 24 or more characters after a
+credential name as a value, and the value class holds `.` and `_`. So
+`apiKey: process.env.ANTHROPIC_API_KEY`, the constructor line of the
+JavaScript SDK's README, was a 29-character credential. A response quoting
+it was refused after the live call, and a response is not something the test
+wrote, so there was nothing to rename. The fix adds one negative lookahead to
+the shared `CREDENTIAL_VALUE`: a value is exempt only when the whole run of
+value characters is `process.env.NAME` or `import.meta.env.NAME`, alone or
+joined to further references by `||` or `??`. The class is not narrowed. A
+value that starts with or contains a reference is still refused, and so is a
+long reference followed by a hard-coded fallback literal. Spellings that a
+bracket, quote or `$` cuts short (`process.env["NAME"]`, `os.environ[...]`,
+`os.getenv(...)`, `Deno.env.get(...)`, `ENV[...]`, `${NAME}`, `$NAME`) never
+matched and got no exemption. All four name rules are built from the one
+constant, and the recorder and the committed-cassette rescan both call the
+same function, so they agree; the rule count is still 10. On a 51-row shape
+table over six surfaces, all 156 secret and identifier-path cells that main
+refuses are still refused, and the 96 reference cells now record. 232 new
+tests; with the source reverted 78 fail and 154 controls pass. Dropping `.`
+from the value class instead fails 114 of the new tests and none of the 1778
+existing ones, which means nothing pinned that character before. The suite
+went from 1778 to 2010 tests on Node 25.5 and Node 20.9. PR #295.
