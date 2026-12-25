@@ -345,7 +345,7 @@ const ENV_REFERENCE = `(?:${anyCase(String.raw`process\.env|import\.meta\.env`)}
 
 /**
  * Fails where the value that starts here is an environment-variable reference
- * and nothing else (#293).
+ * and nothing else (#293, #296).
  *
  * `.` and `_` are value characters, so `apiKey: process.env.ANTHROPIC_API_KEY`,
  * the constructor line of the JavaScript SDK's README, was a 29-character
@@ -354,25 +354,53 @@ const ENV_REFERENCE = `(?:${anyCase(String.raw`process\.env|import\.meta\.env`)}
  * so there was nothing to rename. The Python spelling recorded only because
  * `(` and `"` end the run.
  *
- * The exemption is on the shape of the WHOLE run of value characters, not on a
- * prefix, and the class is not narrowed:
- *   - after the reference the next character must not be a value character,
- *     so `process.env.sk-ant-...`, `process.env.NAME.sk-...`,
- *     `process.env.NAME=...` and `process.env.` + base64 are still values;
- *   - references joined by `||` or `??` are one reference, taken to the last
- *     of them (the third lookahead: a shorter chain is not tried);
- *   - a `||` / `??` fallback that is itself a 24+ character value
- *     (`process.env.NAME || "<hard-coded key>"`, quoted in any way, escaped
- *     or parenthesised) keeps the refusal the long reference used to cause.
+ * The exemption is a positive statement about the WHOLE value, and the class
+ * is not narrowed. A value is exempt only when it reads, from its first
+ * character:
+ *   1. a reference;
+ *   2. then any number of `||` / `??` fallbacks, each one another reference or
+ *      a quoted literal of at most 23 characters (`|| ""`, `?? "changeme"`);
+ *   3. then, optionally, `!`, `?.method()` with no arguments, and `as Type`;
+ *   4. then the END of the value: the end of the text, a newline, one of
+ *      `,` `;` `)` `}` `]`, a closing quote or backtick, or a `//` or `/*`
+ *      comment after whitespace.
+ * Anything else is read as it was before #293, so a long reference is refused
+ * wherever more of an expression follows it. The first version of this
+ * lookahead (#293) listed what must NOT follow the reference: a value
+ * character, or a `||` / `??` and a 24+ character literal. Everything it did
+ * not list was exempt, and a hard-coded key was recorded behind
+ * `process.env.NAME?.trim() || "<key>"`, `NAME! ||`, `NAME as string ||`,
+ * `NAME || '' ||`, `NAME || config.key ||`, `NAME + "<key>"`, a ternary and a
+ * comment between the operator and the literal (#296). Requiring the end
+ * leaves nothing unlisted.
+ *
+ * Details that the tests pin:
+ *   - the suffixes of step 3 are read once, after the last operand, and only
+ *     an end may follow them: `process.env.NAME?.trim() || ""` is refused;
+ *   - a newline is not an end when the next line starts with `||` or `??`
+ *     and what follows is not step 2's operand;
+ *   - a quote, a newline and a tab may be written as JSON escapes with any
+ *     number of backslashes, because the scanner also reads a body before
+ *     its escapes are decoded (#286);
+ *   - `process.env.NAME.trim()`, `process.env.NAME.` and
+ *     `process.env.NAME-<key>` continue the run with a value character and
+ *     are refused, as in #293.
  * Spellings whose run is cut short by a bracket, quote or `$`
  * (`process.env["NAME"]`, `os.environ[...]`, `os.getenv(...)`,
  * `Deno.env.get(...)`, `ENV[...]`, `${NAME}`, `$NAME`) never matched and need nothing.
- * `test/leak-scanner-env-reference.test.ts` pins both tables.
+ * A reference under 24 characters never matched either, so nothing here
+ * applies to it, with or without a fallback.
+ * `test/leak-scanner-env-reference.test.ts` pins the tables.
  */
-const ENV_FALLBACK = String.raw`\s*(?:\|\||\?\?)\s*`;
-const NOT_ONLY_AN_ENV_REFERENCE =
-  `(?!${ENV_REFERENCE}(?:${ENV_FALLBACK}${ENV_REFERENCE})*(?!${CREDENTIAL_VALUE_CLASS})` +
-  `(?!${ENV_FALLBACK}${ENV_REFERENCE})(?!${ENV_FALLBACK}${String.raw`[\s(\\"'`}\`]*${CREDENTIAL_VALUE_CLASS}{24,}))`;
+const ENV_SPACE = String.raw`(?:\s|\\+[nNrRtT])*`;
+const ENV_QUOTE = String.raw`\\*["'` + "`]";
+const ENV_SHORT_LITERAL = `${ENV_QUOTE}${String.raw`[^"'\\\r\n` + "`]{0,23}"}${ENV_QUOTE}`;
+const ENV_FALLBACK = `${ENV_SPACE}${String.raw`(?:\|\||\?\?)`}${ENV_SPACE}(?:${ENV_REFERENCE}|${ENV_SHORT_LITERAL})`;
+const ENV_SUFFIX =
+  String.raw`(?:!|\?\.[A-Za-z_$][A-Za-z0-9_$]*\(\))*` + `(?:${String.raw`\s+`}${anyCase("as")}${String.raw`\s+[A-Za-z_][A-Za-z0-9_]*`})?`;
+const ENV_VALUE_END =
+  String.raw`(?:[ \t]+/[/*]|[ \t]*(?:$|[,;)}\]]|${ENV_QUOTE}|(?:\r?\n|\\+[nNrR])(?!${ENV_SPACE}(?:\|\||\?\?))))`;
+const NOT_ONLY_AN_ENV_REFERENCE = `(?!${ENV_REFERENCE}(?:${ENV_FALLBACK})*${ENV_SUFFIX}${ENV_VALUE_END})`;
 
 /** `=` or `:` with optional quotes, then a 24+ character value that is not only an environment reference. */
 const CREDENTIAL_VALUE =

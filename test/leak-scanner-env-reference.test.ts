@@ -9,12 +9,16 @@
  * prompt quoting it. The Python spelling recorded only because `(` and `"`
  * end the run of value characters.
  *
- * The rule now: a value is not a credential when the WHOLE run of value
- * characters is `process.env.NAME` or `import.meta.env.NAME` (alone, or
- * several joined by `||` / `??`). The character class is unchanged, so a value
- * that starts with, ends with or contains a reference is still refused, and a
- * reference followed by a `||` / `??` fallback literal of 24+ value characters
- * is refused as it was.
+ * The rule now: a value is not a credential when the WHOLE value is
+ * `process.env.NAME` or `import.meta.env.NAME` (alone, or joined by `||` /
+ * `??` to further references or to quoted literals under 24 characters),
+ * optionally followed by `!`, `?.method()` or `as Type`, and then the value
+ * ENDS: the end of the text, a newline, `,` `;` `)` `}` `]`, a closing quote
+ * or backtick, or a comment (#296). The character class is unchanged, so a
+ * value that starts with, ends with or contains a reference is still refused,
+ * and so is a reference with anything else after it. #293's first version
+ * listed what must not follow instead, and `FALLBACK_ROWS` is the table of
+ * what that let through, with the parent commit's verdict beside each row.
  *
  * The rows live in `test/support/env-reference-rows.ts`. Against main ae3ceae
  * every `reference` row is refused on every surface where its name is a
@@ -32,6 +36,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { LEAK_SCAN_CHECKS, assertNoLeakedSecrets } from "../src/cassette.js";
 import { CassetteStore, createRecorderFetch, createReplayerFetch } from "../src/index.js";
 import {
+  FALLBACK_ROWS,
   NAME_ROWS,
   NAMES,
   OPAQUE_HEX,
@@ -67,7 +72,7 @@ function expected(row: Row): Record<string, Verdict> {
   return Object.fromEntries(SURFACES.map((s) => [s.name, row.formOnly && !s.form ? "record" : row.expect]));
 }
 
-function measured(row: Row): Record<string, Verdict> {
+function measured(row: Pick<Row, "text">): Record<string, Verdict> {
   return Object.fromEntries(SURFACES.map((s) => [s.name, verdict(row.text, s)]));
 }
 
@@ -115,6 +120,52 @@ describe("the change is to the value, not to the list of rules (#293)", () => {
     for (const surface of SURFACES) {
       expect(verdict(`${chain}${ENV}.LAST`, surface), surface.name).toBe("record");
       expect(verdict(`${chain}"${OPAQUE_HEX}"`, surface), surface.name).toBe("refuse");
+    }
+  });
+});
+
+describe("what follows a long reference: the parent commit's verdict beside the new one (#296)", () => {
+  const everywhere = (v: Verdict) => Object.fromEntries(SURFACES.map((s) => [s.name, v]));
+
+  it.each(FALLBACK_ROWS.map((r) => [r.parent, r.merged295, r.expect, r.label, r] as const))(
+    "parent %s, #295 %s, now %s: %s",
+    (_parent, _merged, _expect, _label, row) => {
+      expect(measured(row)).toEqual(everywhere(row.expect));
+    },
+  );
+
+  it("nothing the parent commit refused is recorded now unless the reference is the whole value", () => {
+    // The whole-value rows are the last block of the table; every row before
+    // them must read as the parent commit read it.
+    const firstWhole = FALLBACK_ROWS.findIndex((r) => r.label === "end of text");
+    expect(firstWhole).toBeGreaterThan(0);
+    for (const row of FALLBACK_ROWS.slice(0, firstWhole)) expect(row.expect, row.label).toBe(row.parent);
+    for (const row of FALLBACK_ROWS.slice(firstWhole)) {
+      expect([row.parent, row.merged295, row.expect], row.label).toEqual(["refuse", "record", "record"]);
+    }
+    // No row is refused now that the parent commit recorded.
+    expect(FALLBACK_ROWS.filter((r) => r.parent === "record" && r.expect === "refuse")).toEqual([]);
+  });
+
+  it("the table holds the nine rows of the issue and they are the regression", () => {
+    const issue = FALLBACK_ROWS.slice(0, 11);
+    expect(issue.map((r) => `${r.parent}>${r.merged295}>${r.expect}`)).toEqual([
+      "refuse>refuse>refuse",
+      ...Array.from({ length: 9 }, () => "refuse>record>refuse"),
+      "record>record>record",
+    ]);
+    // Every row holding the key was a refusal on the parent commit except the control.
+    const withKey = FALLBACK_ROWS.filter((r) => r.text.includes(OPAQUE_HEX));
+    expect(withKey.filter((r) => r.parent === "record").map((r) => r.text)).toEqual([issue[10].text]);
+    expect(withKey.filter((r) => r.expect === "record").map((r) => r.text)).toEqual([issue[10].text]);
+  });
+
+  it("a long chain that ends in anything but an end is read to its end", () => {
+    const chain = `apiKey: ${`${ENV}.ANTHROPIC_API_KEY || `.repeat(2000)}`;
+    for (const surface of SURFACES) {
+      expect(verdict(`${chain}${ENV}.LAST?.trim(),`, surface), surface.name).toBe("record");
+      expect(verdict(`${chain}${ENV}.LAST?.trim() || "${OPAQUE_HEX}"`, surface), surface.name).toBe("refuse");
+      expect(verdict(`${chain}"" + "${OPAQUE_HEX}"`, surface), surface.name).toBe("refuse");
     }
   });
 });
@@ -212,6 +263,32 @@ describe("the recorder and the committed-cassette rescan agree (#293)", () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("leak.json");
     expect(r.stderr).not.toContain("clean.json");
+    expect(r.stderr).toContain("1 of 2");
+  });
+
+  it("a response holding a reference, ?.trim() and a hard-coded fallback is refused after the live call, and nothing is written (#296)", async () => {
+    const store = new CassetteStore({ dir });
+    const line = `const client = new AzureOpenAI({ apiKey: ${ENV}.AZURE_OPENAI_API_KEY?.trim() || "${OPAQUE_HEX}" });`;
+    for (const make of [jsonResponse(line), sseResponse(line)]) {
+      const record = createRecorderFetch({ upstream: upstreamReturning(make), store, hosts: HOSTS });
+      await expect(record(API, request("How do I set this up?"))).rejects.toThrow("unredacted secret");
+    }
+    expect(calls).toBe(2);
+    expect(await cassetteFiles()).toHaveLength(0);
+  });
+
+  it("the same line without the fallback records, and the rescan tells the two apart (#296)", async () => {
+    const store = new CassetteStore({ dir });
+    const line = `const client = new AzureOpenAI({ apiKey: ${ENV}.AZURE_OPENAI_API_KEY?.trim() });`;
+    const record = createRecorderFetch({ upstream: upstreamReturning(jsonResponse(line)), store, hosts: HOSTS });
+    expect(await (await record(API, request("How do I set this up?"))).text()).toBe(messageBody(line));
+    expect(await cassetteFiles()).toHaveLength(1);
+
+    const leak = SURFACES[2].build(`apiKey: ${ENV}.AZURE_OPENAI_API_KEY! || "${OPAQUE_HEX}"`);
+    await fs.writeFile(path.join(dir, "leak.json"), JSON.stringify(leak, null, 2));
+    const r = rescan(dir);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("leak.json");
     expect(r.stderr).toContain("1 of 2");
   });
 });
