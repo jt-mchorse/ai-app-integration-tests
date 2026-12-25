@@ -3006,3 +3006,26 @@ context_for_next_session:
   - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed_NOT_VERIFIED_Linux"
 followups: []
 ---
+
+---
+session: 2026-12-25T08:32Z
+issue: 297
+branch: session/2026-12-25-0826-issue-297
+focus: LEAK_SCAN_REFUSED_THE_DOTNET_AND_SWIFT_ENVIRONMENT_ACCESSORS_BECAUSE_THE_ACCESSOR_NAME_IS_ITSELF_A_RUN_OF_24_OR_MORE_VALUE_CHARACTERS
+phase: shipped
+delta:
+  files_changed: 5
+  tests_added: 187
+  suite: "2082 -> 2269 passed (92 files) on Node 25.5 and on Node 20.9; lint, typecheck, readme-count, build, scan-committed-cassettes fixtures clean on both"
+decisions_made: []
+measured: "assertNoLeakedSecrets over the six surfaces on origin/main 2b92db7 and this branch. The three rows of the issue: refused on all six on main, recorded on all six here; the two controls recorded on both. 165 accessor rows (the 66 rows of the 296 table that hold a long reference read with each of the two accessors, plus 33 shape rows): 163 refused and 2 recorded on main on all six surfaces; here 70 record (the 2 controls among them) and 95 are refused. Revert of src/cassette.ts to origin/main: 72 red / 115 green of the 187 new tests; the 115 are rows whose verdict is the same on both trees and 2 tests that read the tables only. The comment-versus-table test went 1 red for a spelling removed from the comment, 1 red for one added to the comment only, 1 red for a row removed from the table only. PR #300 (Closes #297)."
+context_for_next_session:
+  - "ENV_REFERENCE_NOW_HAS_THREE_ALTERNATIVES_the_dotted_process_env_and_import_meta_env_paths_and_the_two_accessors_read_to_the_closing_bracket_with_one_double_quoted_identifier_inside_everything_after_it_is_the_unchanged_296_rule"
+  - "THE_SPELLINGS_ARE_ONE_LIST_IN_THE_JSDOC_ABOVE_ENV_SPACE_IN_src_cassette_ts_lines_of_the_form_dash_kind_colon_backticked_spelling_AND_SPELLINGS_IN_test_support_env_reference_rows_ts_a_test_compares_them_in_order_so_a_new_spelling_is_added_to_both"
+  - "STILL_REFUSED_AND_LISTED_AS_REFUSED_Bun_env_NAME_globalThis_process_env_NAME_System_Environment_GetEnvironmentVariable_settings_NAME_env_NAME"
+  - "ALSO_REFUSED_the_accessor_with_a_second_argument_an_unquoted_single_quoted_or_empty_argument_or_a_space_inside_the_brackets"
+  - "docs_architecture_md_CANNOT_NAME_THE_ACCESSORS_IN_BACKTICKS_the_doc_symbol_lock_in_test_architecture_doc_test_ts_reads_GetEnvironmentVariable_and_ProcessInfo_as_undeclared_symbols_the_paragraph_describes_them_in_words"
+  - "ACCESSOR_ROWS_IS_DERIVED_FROM_FALLBACK_ROWS_BY_SUBSTITUTION_a_row_added_to_the_296_table_is_read_with_both_accessors_too"
+  - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed_NOT_VERIFIED_Linux"
+followups: []
+---

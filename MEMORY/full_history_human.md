@@ -2438,3 +2438,31 @@ reverted 33 of the 72 new tests fail and 39 controls pass. Still recorded,
 as on main: a reference, a `//` comment and a fallback key on the next
 line, and a reference with `+ "<key>"` on the next line. The suite went
 from 2010 to 2082 tests on Node 25.5 and Node 20.9. PR #298.
+
+## 2026-12-25 — The .NET and Swift environment accessors are a reference too (#297)
+
+A response quoting `apiKey: Environment.GetEnvironmentVariable("NAME")` or
+`let apiKey = ProcessInfo.processInfo.environment["NAME"]` was refused by
+the leak scan after the live call. The variable name was never the
+problem: the accessor's own name is 34 or 35 value characters, which is a
+credential by the name rules. Both are now spellings of a reference in the
+rule #296 wrote, read to the closing `)` or `]` with one double-quoted
+identifier inside, so everything that rule says about what may follow a
+reference applies to them unchanged. The call or subscript as the whole
+value records; with `?? "<key>"` or anything else after it, it is refused.
+A second argument, an unquoted, single-quoted or empty argument, and
+`System.` in front are not the accessor and stay refused, as do
+`Bun.env.NAME` and `globalThis.process.env.NAME`. The 66 rows of the #296
+table that hold a long reference are read again with each accessor in
+place of `process.env.NAME`, and each must have the verdict that table
+gives it; 33 more rows cover the issue and the shapes around the accessor.
+All 165 rows were measured on main first: 163 refused, 2 controls
+recorded. The comment on the rule used to list spellings in a sentence
+that nothing checked, which is how these two were missed. It is now a
+list of 18 lines marked reference, unmatched or refused, and a test
+compares it with the `SPELLINGS` table in both directions and runs each
+line's verdict; removing a line from either side turns it red. The
+architecture document describes the two accessors in words because its
+symbol check reads a backticked name as a declaration in `src/`. With the
+source reverted 72 of the 187 new tests fail and 115 controls pass. The
+suite went from 2082 to 2269 tests on Node 25.5 and Node 20.9. PR #300.
