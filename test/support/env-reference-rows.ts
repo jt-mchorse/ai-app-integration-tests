@@ -260,6 +260,126 @@ export const FALLBACK_ROWS: ReadonlyArray<FallbackRow> = [
   fallbackRow("newline, then ?? \"\" and a comma", `apiKey: ${A}\n    ?? "",`, "refuse", "record", "record"),
 ];
 
+/** The two accessors of #297: the variable name is a double-quoted argument. */
+export const ACCESSORS: ReadonlyArray<{ readonly name: string; readonly ref: (variable: string) => string }> = [
+  { name: ".NET", ref: (v) => `${["Environment", "GetEnvironmentVariable"].join(".")}("${v}")` },
+  { name: "Swift", ref: (v) => `${["ProcessInfo", "processInfo", "environment"].join(".")}["${v}"]` },
+];
+
+export interface AccessorRow {
+  readonly accessor: string;
+  readonly label: string;
+  readonly text: string;
+  /** Measured on 2b92db7, the parent of #297's fix. */
+  readonly main: Verdict;
+  readonly expect: Verdict;
+}
+
+/**
+ * Every row of the #296 table that holds a long reference, read again with a
+ * .NET or Swift accessor where `process.env.NAME` stood (#297). The verdict
+ * must be the one in `FALLBACK_ROWS`: the accessor is one more spelling of a
+ * reference under the same whole-value rule, not a rule of its own. On
+ * 2b92db7 every one of these rows was refused on all six `SURFACES`, because
+ * the accessor's own name is a run of 34 or 35 value characters.
+ */
+export const ACCESSOR_ROWS: ReadonlyArray<AccessorRow> = ACCESSORS.flatMap((accessor) =>
+  FALLBACK_ROWS.filter((r) => r.text.includes(A)).map((r) => ({
+    accessor: accessor.name,
+    label: r.label,
+    text: r.text.split(B).join(accessor.ref("OPENAI_API_KEY_FALLBACK")).split(A).join(accessor.ref("AZURE_OPENAI_API_KEY")),
+    main: "refuse" as const,
+    expect: r.expect,
+  })),
+);
+
+const NET = ACCESSORS[0].ref;
+const SWIFT = ACCESSORS[1].ref;
+const accessorRow = (label: string, text: string, main: Verdict, expect: Verdict): AccessorRow => ({
+  accessor: "issue",
+  label,
+  text,
+  main,
+  expect,
+});
+
+/** The rows of issue #297 and the shapes of the accessor itself. `main` was measured on 2b92db7. */
+export const ACCESSOR_SHAPE_ROWS: ReadonlyArray<AccessorRow> = [
+  // The five rows of the issue, in its order.
+  accessorRow(".NET, end of text", `apiKey: ${NET("ANTHROPIC_API_KEY")}`, "refuse", "record"),
+  accessorRow(
+    ".NET, the ChatClient constructor line",
+    `ChatClient client = new(model: "gpt-4o", apiKey: ${NET("OPENAI_API_KEY")});`,
+    "refuse",
+    "record",
+  ),
+  accessorRow("Swift, let", `let apiKey = ${SWIFT("ANTHROPIC_API_KEY")}`, "refuse", "record"),
+  accessorRow("control: System.getenv", `apiKey: System.getenv("ANTHROPIC_API_KEY")`, "record", "record"),
+  accessorRow("control: os.environ.get", `api_key=os.environ.get("ANTHROPIC_API_KEY")`, "record", "record"),
+  // The idioms of the two languages around the accessor.
+  accessorRow(".NET, ?? \"\"", `var apiKey = ${NET("ANTHROPIC_API_KEY")} ?? "";`, "refuse", "record"),
+  accessorRow(".NET, null-forgiving !", `string apiKey = ${NET("ANTHROPIC_API_KEY")}!;`, "refuse", "record"),
+  accessorRow("Swift, ?? \"\"", `let apiKey = ${SWIFT("ANTHROPIC_API_KEY")} ?? ""`, "refuse", "record"),
+  accessorRow("Swift, force unwrap", `let apiKey = ${SWIFT("ANTHROPIC_API_KEY")}!`, "refuse", "record"),
+  accessorRow("Swift, in a call", `Client(apiKey: ${SWIFT("ANTHROPIC_API_KEY")})`, "refuse", "record"),
+  accessorRow("lower-case variable name", `apiKey: ${NET("anthropic_api_key")}`, "refuse", "record"),
+  accessorRow("process.env.NAME || .NET accessor", `apiKey: ${A} || ${NET("ANTHROPIC_API_KEY")}`, "refuse", "record"),
+  // A fallback literal after it.
+  accessorRow(".NET, ?? \"key\"", `var apiKey = ${NET("ANTHROPIC_API_KEY")} ?? ${K};`, "refuse", "refuse"),
+  accessorRow(".NET, ! ?? \"key\"", `var apiKey = ${NET("ANTHROPIC_API_KEY")}! ?? ${K};`, "refuse", "refuse"),
+  accessorRow("Swift, ?? \"key\"", `let apiKey = ${SWIFT("ANTHROPIC_API_KEY")} ?? ${K}`, "refuse", "refuse"),
+  accessorRow("Swift, ! + \"key\"", `let apiKey = ${SWIFT("ANTHROPIC_API_KEY")}! + ${K}`, "refuse", "refuse"),
+  accessorRow("Swift, ?? \"\" ?? \"key\"", `let apiKey = ${SWIFT("ANTHROPIC_API_KEY")} ?? "" ?? ${K}`, "refuse", "refuse"),
+  // Not the accessor with one quoted identifier inside: nothing is exempt.
+  accessorRow(".NET, the key as the argument", `apiKey: ${NET(OPAQUE_HEX)}`, "refuse", "refuse"),
+  accessorRow("Swift, the key as the subscript", `apiKey: ${SWIFT(OPAQUE_HEX)}`, "refuse", "refuse"),
+  accessorRow(".NET, a second argument", `apiKey: ${NET("ANTHROPIC_API_KEY").slice(0, -1)}, EnvironmentVariableTarget.Machine)`, "refuse", "refuse"),
+  accessorRow(".NET, a second argument holding the key", `apiKey: ${NET("ANTHROPIC_API_KEY").slice(0, -1)}, ${K})`, "refuse", "refuse"),
+  accessorRow(".NET, an unquoted argument", `apiKey: ${NET("X").replace('"X"', "name")}`, "refuse", "refuse"),
+  accessorRow(".NET, a single-quoted argument", `apiKey: ${NET("X").replace('"X"', "'ANTHROPIC_API_KEY'")}`, "refuse", "refuse"),
+  accessorRow(".NET, an empty argument", `apiKey: ${NET("")}`, "refuse", "refuse"),
+  accessorRow(".NET, a space inside the parentheses", `apiKey: ${NET("X").replace('"X"', ' "ANTHROPIC_API_KEY" ')}`, "refuse", "refuse"),
+  accessorRow(".NET, no closing parenthesis", `apiKey: ${NET("ANTHROPIC_API_KEY").slice(0, -1)}`, "refuse", "refuse"),
+  accessorRow(".NET, a member after the call", `apiKey: ${NET("ANTHROPIC_API_KEY")}.Trim()`, "refuse", "refuse"),
+  accessorRow(".NET, the key joined to the call", `apiKey: ${NET("ANTHROPIC_API_KEY")}${OPAQUE_HEX}`, "refuse", "refuse"),
+  accessorRow("Swift, an unquoted subscript", `apiKey: ${SWIFT("X").replace('"X"', "name")}`, "refuse", "refuse"),
+  accessorRow("Swift, no subscript", `apiKey: ${SWIFT("X").replace('["X"]', "")}`, "refuse", "refuse"),
+  accessorRow("Swift, a member after the subscript", `apiKey: ${SWIFT("ANTHROPIC_API_KEY")}.${OPAQUE_HEX}`, "refuse", "refuse"),
+  accessorRow("one character before the accessor", `apiKey: x${NET("ANTHROPIC_API_KEY")}`, "refuse", "refuse"),
+  accessorRow("System. before the accessor", `apiKey: System.${NET("ANTHROPIC_API_KEY")}`, "refuse", "refuse"),
+];
+
+/** A variable name long enough that a dotted path holding it is a 24+ character run. */
+export const LONG_VARIABLE = "ANTHROPIC_API_KEY_FROM_VAULT";
+
+/**
+ * Every spelling of an environment read the scanner's comment names, with the
+ * verdict of `apiKey: <spelling>` when `NAME` is `LONG_VARIABLE` (#297).
+ * `reference` and `unmatched` record, `refused` is refused. The list in the
+ * JSDoc above `NOT_ONLY_AN_ENV_REFERENCE` in `src/cassette.ts` is compared
+ * with this one, line for line.
+ */
+export const SPELLINGS: ReadonlyArray<readonly ["reference" | "unmatched" | "refused", string]> = [
+  ["reference", `${P}.NAME`],
+  ["reference", `${M}.NAME`],
+  ["reference", NET("NAME")],
+  ["reference", SWIFT("NAME")],
+  ["unmatched", `${P}["NAME"]`],
+  ["unmatched", `Deno.env.get("NAME")`],
+  ["unmatched", `os.environ["NAME"]`],
+  ["unmatched", `os.environ.get("NAME")`],
+  ["unmatched", `os.getenv("NAME")`],
+  ["unmatched", `System.getenv("NAME")`],
+  ["unmatched", `ENV["NAME"]`],
+  ["unmatched", "${NAME}"],
+  ["unmatched", "$NAME"],
+  ["refused", "Bun.env.NAME"],
+  ["refused", `globalThis.${P}.NAME`],
+  ["refused", `System.${NET("NAME")}`],
+  ["refused", "settings.NAME"],
+  ["refused", "env.NAME"],
+];
+
 function cassette(over: {
   url?: string;
   headers?: Record<string, string>;

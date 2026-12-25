@@ -154,7 +154,11 @@ Two checks run before any cassette is written:
    wrote, so one refused after the live call has no such recovery. For
    that reason the name rules do not read an environment-variable
    reference standing alone as the value (`process.env.NAME`,
-   `import.meta.env.NAME`) as a credential (#293). Alone means the
+   `import.meta.env.NAME`, and from #297 the standard .NET call and
+   Swift subscript that take the variable name as a quoted argument,
+   read to the closing bracket; the comment on the rule in
+   `src/cassette.ts` lists every spelling and a test compares that list
+   with the table it runs) as a credential (#293). Alone means the
    reference is the whole value (#296): after it comes the end of the
    text, a newline, one of `,` `;` `)` `}` `]`, a closing quote or
    backtick, or a `//` comment. Before that end it may carry `!`, a

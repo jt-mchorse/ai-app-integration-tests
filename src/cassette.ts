@@ -336,16 +336,28 @@ function anyCase(source: string): string {
 }
 
 /**
- * A reference to an environment variable in JavaScript source:
- * `process.env.NAME` or `import.meta.env.NAME`, `NAME` an identifier (#293).
+ * A reference to an environment variable in source code (#293, #297):
+ * `process.env.NAME` or `import.meta.env.NAME`, `NAME` an identifier, or one
+ * of the two accessors that take the name as a double-quoted argument,
+ * `Environment.GetEnvironmentVariable("NAME")` (.NET) and
+ * `ProcessInfo.processInfo.environment["NAME"]` (Swift). The accessor is read
+ * to its closing `)` or `]`: with no quoted identifier inside, with a second
+ * argument or with a space inside the brackets it is not a reference. The
+ * quotes may carry backslashes, because a body is also read before its JSON
+ * escapes are decoded (#286).
  * `anyCase` because this is used both in `/i` patterns and in the
  * case-sensitive camelCase ones, and one text must read the same in both.
  */
-const ENV_REFERENCE = `(?:${anyCase(String.raw`process\.env|import\.meta\.env`)})${String.raw`\.[A-Za-z_][A-Za-z0-9_]*`}`;
+const ENV_NAME = String.raw`[A-Za-z_][A-Za-z0-9_]*`;
+const ENV_QUOTED_NAME = String.raw`\\*"` + ENV_NAME + String.raw`\\*"`;
+const ENV_REFERENCE =
+  `(?:(?:${anyCase(String.raw`process\.env|import\.meta\.env`)})${String.raw`\.`}${ENV_NAME}` +
+  `|${anyCase(String.raw`environment\.getenvironmentvariable`)}${String.raw`\(`}${ENV_QUOTED_NAME}${String.raw`\)`}` +
+  `|${anyCase(String.raw`processinfo\.processinfo\.environment`)}${String.raw`\[`}${ENV_QUOTED_NAME}${String.raw`\]`})`;
 
 /**
  * Fails where the value that starts here is an environment-variable reference
- * and nothing else (#293, #296).
+ * and nothing else (#293, #296, #297).
  *
  * `.` and `_` are value characters, so `apiKey: process.env.ANTHROPIC_API_KEY`,
  * the constructor line of the JavaScript SDK's README, was a 29-character
@@ -388,9 +400,37 @@ const ENV_REFERENCE = `(?:${anyCase(String.raw`process\.env|import\.meta\.env`)}
  *   - `process.env.NAME.trim()`, `process.env.NAME.` and
  *     `process.env.NAME-<key>` continue the run with a value character and
  *     are refused, as in #293.
- * Spellings whose run is cut short by a bracket, quote or `$`
- * (`process.env["NAME"]`, `os.environ[...]`, `os.getenv(...)`,
- * `Deno.env.get(...)`, `ENV[...]`, `${NAME}`, `$NAME`) never matched and need nothing.
+ *
+ * The spellings, one to a line. `reference` is exempt under the rule above.
+ * `unmatched` never matched, because a bracket, quote or `$` ends the run of
+ * value characters before it is 24 long, and needs nothing. `refused` is a
+ * dotted path that shape cannot tell from an opaque dotted token, or a
+ * longer spelling of an accessor, and is still read as a credential when it
+ * is 24 or more characters long. `Environment.GetEnvironmentVariable` (34
+ * characters) and `ProcessInfo.processInfo.environment` (35) were refused for
+ * the accessor's own name until #297; they can be told apart because the
+ * variable name is a quoted argument. The test file named below compares
+ * this list with `SPELLINGS` in `test/support/env-reference-rows.ts`, where
+ * each line has a verdict that is run, and fails when a line is in one and
+ * not in the other:
+ *   - reference: `process.env.NAME`
+ *   - reference: `import.meta.env.NAME`
+ *   - reference: `Environment.GetEnvironmentVariable("NAME")`
+ *   - reference: `ProcessInfo.processInfo.environment["NAME"]`
+ *   - unmatched: `process.env["NAME"]`
+ *   - unmatched: `Deno.env.get("NAME")`
+ *   - unmatched: `os.environ["NAME"]`
+ *   - unmatched: `os.environ.get("NAME")`
+ *   - unmatched: `os.getenv("NAME")`
+ *   - unmatched: `System.getenv("NAME")`
+ *   - unmatched: `ENV["NAME"]`
+ *   - unmatched: `${NAME}`
+ *   - unmatched: `$NAME`
+ *   - refused: `Bun.env.NAME`
+ *   - refused: `globalThis.process.env.NAME`
+ *   - refused: `System.Environment.GetEnvironmentVariable("NAME")`
+ *   - refused: `settings.NAME`
+ *   - refused: `env.NAME`
  * A reference under 24 characters never matched either, so nothing here
  * applies to it, with or without a fallback.
  * `test/leak-scanner-env-reference.test.ts` pins the tables.
