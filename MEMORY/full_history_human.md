@@ -2409,3 +2409,32 @@ tests; with the source reverted 78 fail and 154 controls pass. Dropping `.`
 from the value class instead fails 114 of the new tests and none of the 1778
 existing ones, which means nothing pinned that character before. The suite
 went from 1778 to 2010 tests on Node 25.5 and Node 20.9. PR #295.
+
+## 2026-12-25 — An environment reference is exempt only when it is the whole value (#296)
+
+The fix for #293 exempted `apiKey: process.env.NAME` from the name rules
+by listing what must not follow the reference: another value character, or
+a `||` / `??` and a literal of 24 or more characters. Anything it did not
+list was exempt. So a response holding a hard-coded key behind
+`process.env.NAME?.trim() || "<key>"`, `NAME! ||`, `NAME as string ||`, a
+middle operand, `+`, a ternary or a comment between the operator and the
+literal was written to the cassette, where the commit before that fix had
+refused it because of the long reference. The lookahead is now a positive
+statement. A value is exempt only when it is a reference, then any number
+of `||` / `??` fallbacks that are each another reference or a quoted
+literal of at most 23 characters, then optionally `!`, a `?.method()` call
+with no arguments and `as Type`, and then the end of the value: the end of
+the text, a newline, one of `,` `;` `)` `}` `]`, a closing quote or
+backtick, or a `//` comment. A block comment before the end is skipped. A
+newline is not an end when the next line starts with `||` or `??`.
+Anything else reads as it did before #293, which means a long reference
+followed by prose on the same line is refused again. The table of 67 rows
+is kept in `test/support/env-reference-rows.ts` with the verdict of the
+parent commit and of the #293 fix written beside each expected verdict;
+30 rows are the regression, 29 are rows where the reference is the whole
+value and still record, 7 were refused throughout and 1 is a control. All
+rows read the same on the six surfaces on all three trees. With the source
+reverted 33 of the 72 new tests fail and 39 controls pass. Still recorded,
+as on main: a reference, a `//` comment and a fallback key on the next
+line, and a reference with `+ "<key>"` on the next line. The suite went
+from 2010 to 2082 tests on Node 25.5 and Node 20.9. PR #298.

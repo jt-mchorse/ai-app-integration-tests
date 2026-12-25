@@ -2981,3 +2981,28 @@ context_for_next_session:
   - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed"
 followups: []
 ---
+
+---
+session: 2026-12-25T08:24Z
+issue: 296
+branch: session/2026-12-25-0815-issue-296
+focus: LEAK_SCAN_ENV_REFERENCE_EXEMPTION_OF_293_LET_A_HARD_CODED_FALLBACK_KEY_BE_RECORDED_WHEN_ANYTHING_BUT_A_BARE_DOUBLE_PIPE_STOOD_BETWEEN_THE_REFERENCE_AND_THE_LITERAL
+phase: shipped
+delta:
+  files_changed: 5
+  tests_added: 72
+  suite: "2010 -> 2082 passed (92 files) on Node 25.5 and on Node 20.9; lint, typecheck, readme-count, build, scan-committed-cassettes fixtures clean on both"
+decisions_made: []
+measured: "assertNoLeakedSecrets over the six surfaces on parent dcc2945, origin/main d68290e and this branch; every row read the same on all six. The nine DIFF rows of the issue: refused on dcc2945, recorded on d68290e, refused here; the first row and the x control unchanged. FALLBACK_ROWS has 67 rows: 30 refuse/record/refuse (the regression), 7 refuse/refuse/refuse, 29 refuse/record/record (the reference is the whole value), 1 record/record/record control. The 232 tests of PR 295 pass unchanged. Revert of src/cassette.ts to origin/main: 33 red / 39 green of the 72 new tests; the 39 are the 37 rows d68290e already reads correctly and 2 tests that check the table columns only. PR #298 (Closes #296)."
+context_for_next_session:
+  - "NOT_ONLY_AN_ENV_REFERENCE_IS_NOW_ONE_POSITIVE_LOOKAHEAD_reference_then_fallbacks_then_suffixes_then_an_optional_block_comment_then_the_END_of_the_value_anything_else_reads_as_before_293"
+  - "A_FALLBACK_OPERAND_IS_ANOTHER_REFERENCE_OR_A_QUOTED_LITERAL_OF_AT_MOST_23_CHARACTERS_the_suffixes_bang_optional_call_with_no_arguments_and_as_Type_are_read_once_after_the_last_operand"
+  - "THE_END_IS_end_of_text_a_newline_comma_semicolon_closing_paren_brace_bracket_a_closing_quote_or_backtick_or_a_line_comment_after_whitespace_quotes_and_newlines_may_be_JSON_escapes_with_any_number_of_backslashes"
+  - "A_NEWLINE_IS_NOT_AN_END_WHEN_THE_NEXT_LINE_STARTS_WITH_DOUBLE_PIPE_OR_DOUBLE_QUESTION_MARK_d68290e_already_refused_that_shape"
+  - "REFUSED_AGAIN_AS_BEFORE_293_a_long_reference_followed_by_prose_a_table_cell_bar_or_an_HTML_tag_on_the_same_line_the_rows_are_in_the_table"
+  - "STILL_RECORDED_a_reference_then_a_line_comment_then_a_fallback_key_on_the_next_line_parent_refused_it_d68290e_and_this_branch_record_it_and_the_same_three_verdicts_for_a_next_line_starting_with_plus_and_the_key_the_newline_guard_covers_only_double_pipe_and_double_question_mark"
+  - "A_NEW_ROW_FOR_ANOTHER_ACCESSOR_SPELLING_297_GOES_IN_test_support_env_reference_rows_ts_the_whole_value_rows_must_stay_the_last_block_of_FALLBACK_ROWS_starting_at_the_row_labelled_end_of_text"
+  - "A_JSDOC_COMMENT_IN_src_cassette_ts_CANNOT_QUOTE_A_BLOCK_COMMENT_the_closing_star_slash_ends_the_JSDoc"
+  - "NOT_RUN_LOCALLY_example_app_and_playwright_jobs_nothing_in_example_app_changed_NOT_VERIFIED_Linux"
+followups: []
+---
