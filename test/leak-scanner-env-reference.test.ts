@@ -14,7 +14,7 @@
  * `??` to further references or to quoted literals under 24 characters),
  * optionally followed by `!`, `?.method()` or `as Type`, and then the value
  * ENDS: the end of the text, a newline, `,` `;` `)` `}` `]`, a closing quote
- * or backtick, or a comment (#296). The character class is unchanged, so a
+ * or backtick, or a `//` comment (#296). The character class is unchanged, so a
  * value that starts with, ends with or contains a reference is still refused,
  * and so is a reference with anything else after it. #293's first version
  * listed what must not follow instead, and `FALLBACK_ROWS` is the table of

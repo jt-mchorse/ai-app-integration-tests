@@ -362,8 +362,8 @@ const ENV_REFERENCE = `(?:${anyCase(String.raw`process\.env|import\.meta\.env`)}
  *      a quoted literal of at most 23 characters (`|| ""`, `?? "changeme"`);
  *   3. then, optionally, `!`, `?.method()` with no arguments, and `as Type`;
  *   4. then the END of the value: the end of the text, a newline, one of
- *      `,` `;` `)` `}` `]`, a closing quote or backtick, or a `//` or `/*`
- *      comment after whitespace.
+ *      `,` `;` `)` `}` `]`, a closing quote or backtick, or a `//` comment
+ *      after whitespace. One block comment may stand before the end.
  * Anything else is read as it was before #293, so a long reference is refused
  * wherever more of an expression follows it. The first version of this
  * lookahead (#293) listed what must NOT follow the reference: a value
@@ -379,6 +379,9 @@ const ENV_REFERENCE = `(?:${anyCase(String.raw`process\.env|import\.meta\.env`)}
  *     an end may follow them: `process.env.NAME?.trim() || ""` is refused;
  *   - a newline is not an end when the next line starts with `||` or `??`
  *     and what follows is not step 2's operand;
+ *   - a block comment is not an end, it is skipped: a reference, a block
+ *     comment and then `|| "<key>"` is refused, and a reference, a block
+ *     comment and then `,` is exempt;
  *   - a quote, a newline and a tab may be written as JSON escapes with any
  *     number of backslashes, because the scanner also reads a body before
  *     its escapes are decoded (#286);
@@ -398,9 +401,10 @@ const ENV_SHORT_LITERAL = `${ENV_QUOTE}${String.raw`[^"'\\\r\n` + "`]{0,23}"}${E
 const ENV_FALLBACK = `${ENV_SPACE}${String.raw`(?:\|\||\?\?)`}${ENV_SPACE}(?:${ENV_REFERENCE}|${ENV_SHORT_LITERAL})`;
 const ENV_SUFFIX =
   String.raw`(?:!|\?\.[A-Za-z_$][A-Za-z0-9_$]*\(\))*` + `(?:${String.raw`\s+`}${anyCase("as")}${String.raw`\s+[A-Za-z_][A-Za-z0-9_]*`})?`;
+const ENV_BLOCK_COMMENT = String.raw`(?:[ \t]+/\*[^*]*\*/)?`;
 const ENV_VALUE_END =
-  String.raw`(?:[ \t]+/[/*]|[ \t]*(?:$|[,;)}\]]|${ENV_QUOTE}|(?:\r?\n|\\+[nNrR])(?!${ENV_SPACE}(?:\|\||\?\?))))`;
-const NOT_ONLY_AN_ENV_REFERENCE = `(?!${ENV_REFERENCE}(?:${ENV_FALLBACK})*${ENV_SUFFIX}${ENV_VALUE_END})`;
+  String.raw`(?:[ \t]+//|[ \t]*(?:$|[,;)}\]]|${ENV_QUOTE}|(?:\r?\n|\\+[nNrR])(?!${ENV_SPACE}(?:\|\||\?\?))))`;
+const NOT_ONLY_AN_ENV_REFERENCE = `(?!${ENV_REFERENCE}(?:${ENV_FALLBACK})*${ENV_SUFFIX}${ENV_BLOCK_COMMENT}${ENV_VALUE_END})`;
 
 /** `=` or `:` with optional quotes, then a 24+ character value that is not only an environment reference. */
 const CREDENTIAL_VALUE =

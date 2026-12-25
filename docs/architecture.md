@@ -157,7 +157,7 @@ Two checks run before any cassette is written:
    `import.meta.env.NAME`) as a credential (#293). Alone means the
    reference is the whole value (#296): after it comes the end of the
    text, a newline, one of `,` `;` `)` `}` `]`, a closing quote or
-   backtick, or a comment. Before that end it may carry `!`, a
+   backtick, or a `//` comment. Before that end it may carry `!`, a
    `?.method()` call with no arguments or `as Type`, and it may be
    joined by `||` / `??` to further references or to quoted literals
    under 24 characters. A reference with anything else after it, such
