@@ -154,6 +154,112 @@ export const SHAPE_ROWS: ReadonlyArray<Row> = [
   row("path", "env.NAME (no process.)", `apiKey: env.ANTHROPIC_API_KEY_FOR_WORKERS`, "refuse"),
 ];
 
+/** A row of the #296 table: what follows a long reference, read on three trees. */
+export interface FallbackRow {
+  readonly label: string;
+  readonly text: string;
+  /** Measured on dcc2945, the parent of #293's fix: the long reference was itself the match. */
+  readonly parent: Verdict;
+  /** Measured on d68290e, #293's fix as merged (#295). */
+  readonly merged295: Verdict;
+  /** What the scanner must say now, on every surface. */
+  readonly expect: Verdict;
+}
+
+const fallbackRow = (label: string, text: string, parent: Verdict, merged295: Verdict, expect: Verdict): FallbackRow => ({
+  label,
+  text,
+  parent,
+  merged295,
+  expect,
+});
+
+/** 32 characters, so the reference alone was a match before #293. */
+const A = `${P}.AZURE_OPENAI_API_KEY`;
+const B = `${P}.OPENAI_API_KEY_FALLBACK`;
+const K = `"${OPAQUE_HEX}"`;
+
+/**
+ * The old-versus-new table of #296. #293's fix exempted a long reference
+ * unless one of two listed things followed it, so a hard-coded key behind
+ * anything unlisted was recorded where the parent commit had refused it. The
+ * `parent` and `merged295` columns were measured with `assertNoLeakedSecrets`
+ * on those two commits over the six `SURFACES`; every row read the same on all
+ * six. A row whose `merged295` differs from `expect` is the regression.
+ */
+export const FALLBACK_ROWS: ReadonlyArray<FallbackRow> = [
+  // The table in the issue, in its order.
+  fallbackRow("|| \"key\" (refused by #293 as well)", `apiKey: ${A} || ${K}`, "refuse", "refuse", "refuse"),
+  fallbackRow("?.trim() || \"key\"", `apiKey: ${A}?.trim() || ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("! || \"key\"", `apiKey: ${A}! || ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("as string || \"key\"", `apiKey: ${A} as string || ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("|| '' || \"key\"", `apiKey: ${A} || '' || ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("|| process.env[\"NAME\"] || \"key\"", `apiKey: ${A} || ${P}["LEGACY_KEY"] || ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("|| config.key || \"key\"", `apiKey: ${A} || config.key || ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("+ \"key\"", `apiKey: ${A} + ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("?? (ternary holding \"key\")", `apiKey: ${A} ?? (${P}.NODE_ENV === "test" ? ${K} : undefined)`, "refuse", "record", "refuse"),
+  fallbackRow("||, a comment line, \"key\"", `apiKey: ${A} ||\n  // local dev\n  ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("control: x || \"key\", never caught on its own", `apiKey: x || ${K}`, "record", "record", "record"),
+  // Their neighbours: more of an expression follows the reference, so it is not the whole value.
+  fallbackRow("?.trim()?.toLowerCase() || \"key\"", `apiKey: ${A}?.trim()?.toLowerCase() || ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("?.trim() ?? \"key\"", `apiKey: ${A}?.trim() ?? ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("! ?? \"key\"", `apiKey: ${A}! ?? ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("as string ?? \"key\"", `apiKey: ${A} as string ?? ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("?.trim() || \"\"", `apiKey: ${A}?.trim() || ""`, "refuse", "record", "refuse"),
+  fallbackRow("|| \"\" || \"key\"", `apiKey: ${A} || "" || ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("|| \"\" + \"key\"", `apiKey: ${A} || "" + ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("|| reference || config.key || \"key\"", `apiKey: ${A} || ${B} || config.key || ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("|| reference + \"key\"", `apiKey: ${A} || ${B} + ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("|| reference?.trim() || \"key\"", `apiKey: ${A} || ${B}?.trim() || ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("|| undefined || \"key\"", `apiKey: ${A} || undefined || ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("&& \"key\"", `apiKey: ${A} && ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("? ternary : \"key\"", `apiKey: ${A} ? ${A} : ${K}`, "refuse", "refuse", "refuse"),
+  fallbackRow("+ \"\" + \"key\"", `apiKey: ${A} + "" + ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("?.replace(pattern, \"key\")", `apiKey: ${A}?.replace("x", ${K})`, "refuse", "record", "refuse"),
+  fallbackRow("?.concat(\"key\")", `apiKey: ${A}?.concat(${K})`, "refuse", "record", "refuse"),
+  fallbackRow("?.[0] || \"key\"", `apiKey: ${A}?.[0] || ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("|| a 24-character quoted literal", `apiKey: ${A} || "${OPAQUE_HEX.slice(0, 24)}"`, "refuse", "refuse", "refuse"),
+  fallbackRow("||, a block comment, \"key\"", `apiKey: ${A} || /* local dev */ ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("a block comment, then || \"key\"", `apiKey: ${A} /* local dev */ || ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("newline, then || \"key\" (operator-first style)", `apiKey: ${A}\n    || ${K}`, "refuse", "refuse", "refuse"),
+  fallbackRow("newline, then ?? \"key\"", `apiKey: ${A}\n    ?? ${K}`, "refuse", "refuse", "refuse"),
+  fallbackRow("CRLF, then || \"key\"", `apiKey: ${A}\r\n    || ${K}`, "refuse", "refuse", "refuse"),
+  fallbackRow("|| reference, newline, then || \"key\"", `apiKey: ${A} || ${B}\n    || ${K}`, "refuse", "refuse", "refuse"),
+  fallbackRow("a word after the reference", `apiKey: ${A} is read at startup`, "refuse", "record", "refuse"),
+  fallbackRow("a table cell bar after the reference", `apiKey: ${A} | ${K}`, "refuse", "record", "refuse"),
+  fallbackRow("< after the reference", `apiKey: ${A}</code> ${K}`, "refuse", "record", "refuse"),
+  // The reference is the whole value: each end the rule names, and each suffix before an end.
+  fallbackRow("end of text", `apiKey: ${A}`, "refuse", "record", "record"),
+  fallbackRow("newline, then another line", `apiKey: ${A}\nbaseURL: "https://example.test"`, "refuse", "record", "record"),
+  fallbackRow("CRLF, then another line", `apiKey: ${A}\r\nbaseURL: "https://example.test"`, "refuse", "record", "record"),
+  fallbackRow("comma", `apiKey: ${A}, timeout: 30`, "refuse", "record", "record"),
+  fallbackRow("semicolon", `const apiKey = ${A}; run()`, "refuse", "record", "record"),
+  fallbackRow("closing parenthesis", `configure(apiKey = ${A})`, "refuse", "record", "record"),
+  fallbackRow("closing brace after a space", `{ apiKey: ${A} }`, "refuse", "record", "record"),
+  fallbackRow("closing bracket", `[apiKey = ${A}]`, "refuse", "record", "record"),
+  fallbackRow("closing double quote", `"apiKey": "${A}" in the config`, "refuse", "record", "record"),
+  fallbackRow("closing single quote", `apiKey: '${A}' in the config`, "refuse", "record", "record"),
+  fallbackRow("closing backtick", `\`apiKey: ${A}\` in the config`, "refuse", "record", "record"),
+  fallbackRow("// comment", `apiKey: ${A} // set in .env.local`, "refuse", "record", "record"),
+  fallbackRow("/* comment */", `apiKey: ${A} /* set in .env.local */`, "refuse", "record", "record"),
+  fallbackRow("/* comment */ and a comma", `apiKey: ${A} /* set in .env.local */, timeout: 30`, "refuse", "record", "record"),
+  fallbackRow("?.trim() and the end", `apiKey: ${A}?.trim()`, "refuse", "record", "record"),
+  fallbackRow("?.trim(), and a comma", `apiKey: ${A}?.trim(),`, "refuse", "record", "record"),
+  fallbackRow("?.trim()?.toLowerCase() and a brace", `{ apiKey: ${A}?.trim()?.toLowerCase() }`, "refuse", "record", "record"),
+  fallbackRow("! and a semicolon", `const apiKey = ${A}!;`, "refuse", "record", "record"),
+  fallbackRow("?.trim()! and a comma", `apiKey: ${A}?.trim()!,`, "refuse", "record", "record"),
+  fallbackRow("as string and a comma", `apiKey: ${A} as string,`, "refuse", "record", "record"),
+  fallbackRow("! as string and a brace", `{ apiKey: ${A}! as string }`, "refuse", "record", "record"),
+  fallbackRow("|| reference?.trim() and a comma", `apiKey: ${A} || ${B}?.trim(),`, "refuse", "record", "record"),
+  fallbackRow("|| \"\" and a comma", `apiKey: ${A} || "",`, "refuse", "record", "record"),
+  fallbackRow("?? '' and a brace", `{ apiKey: ${A} ?? '' }`, "refuse", "record", "record"),
+  fallbackRow("|| \"\" || reference", `apiKey: ${A} || "" || ${B}`, "refuse", "record", "record"),
+  fallbackRow("|| a 23-character quoted literal", `apiKey: ${A} || "${OPAQUE_HEX.slice(0, 23)}"`, "refuse", "record", "record"),
+  fallbackRow("||, newline, reference", `apiKey: ${A} ||\n    ${B},`, "refuse", "record", "record"),
+  fallbackRow("newline, then || reference (operator-first style)", `apiKey: ${A}\n    || ${B},`, "refuse", "record", "record"),
+  fallbackRow("newline, then ?? \"\" and a comma", `apiKey: ${A}\n    ?? "",`, "refuse", "record", "record"),
+];
+
 function cassette(over: {
   url?: string;
   headers?: Record<string, string>;
